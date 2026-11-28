@@ -2795,5 +2795,10 @@ app.get('*', (req, res, next) => {
 });
 
 // ===== START =====
-app.listen(PORT, () => console.log('KING MD V4 running on ' + PORT + ' - Engine: ' + ENGINE_URL));
+if (require.main === module) {
+  app.listen(PORT, () => console.log('KING MD V4 running on ' + PORT + ' - Engine: ' + ENGINE_URL));
+}
+
+// Vercel's Node.js Function runtime imports this Express application.
+module.exports = app;
 // ===== KING MD V4 - FULL server.js - END =====
