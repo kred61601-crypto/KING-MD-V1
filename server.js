@@ -2646,6 +2646,138 @@ app.post('/api/bot/command', async (req, res) => {
   res.json({ success: true, message: 'Command sent' });
 });
 
+
+// ===== KING MD V1.2 SOCIAL ANNOUNCEMENTS, DIRECT ADMIN CHAT & PERSISTENT AI =====
+const V12_FILE = path.join(DATA_DIR, 'v12-social.json');
+let v12Data = loadJsonFile(V12_FILE, { posts: [], aiChats: {}, adminChats: {} });
+if (!v12Data || typeof v12Data !== 'object' || Array.isArray(v12Data)) v12Data = { posts: [], aiChats: {}, adminChats: {} };
+if (!Array.isArray(v12Data.posts)) v12Data.posts = [];
+if (!v12Data.aiChats || typeof v12Data.aiChats !== 'object') v12Data.aiChats = {};
+if (!v12Data.adminChats || typeof v12Data.adminChats !== 'object') v12Data.adminChats = {};
+function saveV12() { saveJsonFile(V12_FILE, v12Data); }
+function v12User(u) { return { id:u.id, username:u.username || u.name || 'User', name:u.name || u.username || 'User', avatar:u.avatar || u.photo || '', isAdmin:isAdminAccount(u), isVerified:!!(u.isVerified || isAdminAccount(u)) }; }
+function v12PostView(p, me) {
+  const likes = Array.isArray(p.likes) ? p.likes : [], reposts = Array.isArray(p.reposts) ? p.reposts : [];
+  const comments = Array.isArray(p.comments) ? p.comments : [];
+  return { id:p.id, text:p.text, photo:p.photo || '', createdAt:p.createdAt, editedAt:p.editedAt || null,
+    author:v12User(users.find(u=>u.id===p.authorId) || {username:'Admin',isAdmin:true}),
+    likesCount:likes.length, liked:!!(me && likes.includes(me.id)), repostsCount:reposts.length,
+    reposted:!!(me && reposts.includes(me.id)), comments:comments.map(c=>({...c, author:v12User(users.find(u=>u.id===c.userId)||{username:c.username})})),
+    commentsCount:comments.length, views:Number(p.views||0) };
+}
+function v12AdminChatKey(userId, adminId) { return String(userId) + ':' + String(adminId); }
+app.get('/api/v12/admins', requireUser, (req,res) => {
+  const admins=users.filter(isAdminAccount).map(v12User);
+  res.json({success:true,admins});
+});
+app.get('/api/v12/ai/history', requireUser, (req,res) => {
+  res.json({success:true,messages:v12Data.aiChats[req.account.id] || []});
+});
+app.post('/api/v12/ai/chat', requireUser, (req,res) => {
+  const message=String((req.body||{}).message||'').trim().slice(0,1000);
+  if(!message) return res.status(400).json({success:false,error:'Write a message first.'});
+  const history=v12Data.aiChats[req.account.id] || [];
+  const reply=supportAnswer(message, history.slice(-12).map(m=>({role:m.role==='assistant'?'assistant':'user',content:m.text})));
+  const now=new Date().toISOString();
+  history.push({id:crypto.randomUUID(),role:'user',text:message,createdAt:now},{id:crypto.randomUUID(),role:'assistant',text:String(reply||'I am KING MD AI. How can I help with your bot?'),createdAt:new Date().toISOString()});
+  v12Data.aiChats[req.account.id]=history.slice(-100); saveV12();
+  res.json({success:true,messages:v12Data.aiChats[req.account.id]});
+});
+app.get('/api/v12/admin-chat/:adminId', requireUser, (req,res) => {
+  const admin=users.find(u=>u.id===String(req.params.adminId) && isAdminAccount(u));
+  if(!admin) return res.status(404).json({success:false,error:'Admin not found.'});
+  const key=v12AdminChatKey(req.account.id,admin.id);
+  res.json({success:true,admin:v12User(admin),messages:v12Data.adminChats[key]||[]});
+});
+app.post('/api/v12/admin-chat/:adminId', requireUser, (req,res) => {
+  const admin=users.find(u=>u.id===String(req.params.adminId) && isAdminAccount(u));
+  if(!admin) return res.status(404).json({success:false,error:'Admin not found.'});
+  const message=String((req.body||{}).message||'').trim().slice(0,2000);
+  if(!message) return res.status(400).json({success:false,error:'Write a message first.'});
+  const key=v12AdminChatKey(req.account.id,admin.id), rows=v12Data.adminChats[key]||[];
+  const row={id:crypto.randomUUID(),from:req.account.id,fromUser:v12User(req.account),text:message,createdAt:new Date().toISOString()};
+  rows.push(row); v12Data.adminChats[key]=rows.slice(-300); saveV12();
+  res.json({success:true,message:row});
+});
+app.get('/api/v12/announcements', requireUser, (req,res) => {
+  const posts=v12Data.posts.filter(p=>!p.deletedAt).map(p=>v12PostView(p,req.account));
+  res.json({success:true,posts});
+});
+app.post('/api/v12/announcements', requireUser, requireReportAdmin, (req,res) => {
+  const b=req.body||{}, text=String(b.text||'').trim().slice(0,5000), photo=String(b.photo||'');
+  if(!text && !photo) return res.status(400).json({success:false,error:'Add announcement text or a photo.'});
+  if(photo && (photo.length>4_000_000 || !/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(photo))) return res.status(400).json({success:false,error:'Use an image smaller than 3 MB.'});
+  const p={id:crypto.randomUUID(),authorId:req.account.id,text,photo:photo||'',createdAt:new Date().toISOString(),editedAt:null,likes:[],reposts:[],comments:[],views:0};
+  v12Data.posts.unshift(p); v12Data.posts=v12Data.posts.slice(0,300); saveV12();
+  res.json({success:true,post:v12PostView(p,req.account)});
+});
+app.put('/api/v12/announcements/:id', requireUser, requireReportAdmin, (req,res) => {
+  const p=v12Data.posts.find(x=>x.id===req.params.id && !x.deletedAt);
+  if(!p) return res.status(404).json({success:false,error:'Announcement not found.'});
+  const b=req.body||{}, text=String(b.text==null?p.text:b.text).trim().slice(0,5000), photo=String(b.photo==null?p.photo:b.photo);
+  if(!text&&!photo) return res.status(400).json({success:false,error:'Add text or a photo.'});
+  if(photo && (photo.length>4_000_000 || !/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(photo))) return res.status(400).json({success:false,error:'Use an image smaller than 3 MB.'});
+  p.text=text;p.photo=photo;p.editedAt=new Date().toISOString();saveV12();res.json({success:true,post:v12PostView(p,req.account)});
+});
+app.delete('/api/v12/announcements/:id', requireUser, requireReportAdmin, (req,res) => {
+  const before=v12Data.posts.length;v12Data.posts=v12Data.posts.filter(p=>p.id!==req.params.id);
+  if(before===v12Data.posts.length)return res.status(404).json({success:false,error:'Announcement not found.'});
+  saveV12();res.json({success:true});
+});
+app.post('/api/v12/announcements/:id/view', requireUser, (req,res) => {
+  const p=v12Data.posts.find(x=>x.id===req.params.id&&!x.deletedAt);if(!p)return res.status(404).json({success:false,error:'Post not found.'});
+  p.views=Number(p.views||0)+1;saveV12();res.json({success:true,views:p.views});
+});
+app.post('/api/v12/announcements/:id/like', requireUser, (req,res) => {
+  const p=v12Data.posts.find(x=>x.id===req.params.id&&!x.deletedAt);if(!p)return res.status(404).json({success:false,error:'Post not found.'});
+  p.likes=Array.isArray(p.likes)?p.likes:[];const i=p.likes.indexOf(req.account.id);if(i>=0)p.likes.splice(i,1);else p.likes.push(req.account.id);
+  saveV12();res.json({success:true,liked:i<0,count:p.likes.length});
+});
+app.post('/api/v12/announcements/:id/repost', requireUser, (req,res) => {
+  const p=v12Data.posts.find(x=>x.id===req.params.id&&!x.deletedAt);if(!p)return res.status(404).json({success:false,error:'Post not found.'});
+  p.reposts=Array.isArray(p.reposts)?p.reposts:[];const i=p.reposts.indexOf(req.account.id);if(i>=0)p.reposts.splice(i,1);else p.reposts.push(req.account.id);
+  saveV12();res.json({success:true,reposted:i<0,count:p.reposts.length});
+});
+app.get('/api/v12/announcements/:id/reposts', requireUser, requireReportAdmin, (req,res) => {
+  const p=v12Data.posts.find(x=>x.id===req.params.id);if(!p)return res.status(404).json({success:false,error:'Post not found.'});
+  res.json({success:true,users:(p.reposts||[]).map(id=>users.find(u=>u.id===id)).filter(Boolean).map(v12User)});
+});
+app.post('/api/v12/announcements/:id/comments', requireUser, (req,res) => {
+  const p=v12Data.posts.find(x=>x.id===req.params.id&&!x.deletedAt);if(!p)return res.status(404).json({success:false,error:'Post not found.'});
+  const text=String((req.body||{}).text||'').trim().slice(0,1500),replyTo=String((req.body||{}).replyTo||'');
+  if(!text)return res.status(400).json({success:false,error:'Write a comment first.'});
+  if(replyTo&&!p.comments.some(c=>c.id===replyTo))return res.status(400).json({success:false,error:'Comment to reply to was not found.'});
+  const c={id:crypto.randomUUID(),userId:req.account.id,text,replyTo:replyTo||null,createdAt:new Date().toISOString()};
+  p.comments=Array.isArray(p.comments)?p.comments:[];p.comments.push(c);saveV12();
+  res.json({success:true,comment:{...c,author:v12User(req.account)}});
+});
+
+
+app.get('/api/v12/admin/inbox', requireUser, requireReportAdmin, (req,res) => {
+  const rows=Object.entries(v12Data.adminChats).map(([key,msgs])=>{
+    const [userId,adminId]=key.split(':'); if(adminId!==req.account.id)return null;
+    const u=users.find(x=>x.id===userId);const last=(msgs||[]).slice(-1)[0];
+    return u?{user:v12User(u),lastMessage:last?.text||'',updatedAt:last?.createdAt||''}:null;
+  }).filter(Boolean).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
+  res.json({success:true,threads:rows});
+});
+app.get('/api/v12/admin/inbox/:userId', requireUser, requireReportAdmin, (req,res) => {
+  const u=users.find(x=>x.id===String(req.params.userId));if(!u)return res.status(404).json({success:false,error:'User not found.'});
+  res.json({success:true,user:v12User(u),messages:v12Data.adminChats[v12AdminChatKey(u.id,req.account.id)]||[]});
+});
+app.post('/api/v12/admin/inbox/:userId', requireUser, requireReportAdmin, (req,res) => {
+  const u=users.find(x=>x.id===String(req.params.userId));if(!u)return res.status(404).json({success:false,error:'User not found.'});
+  const text=String((req.body||{}).message||'').trim().slice(0,2000);if(!text)return res.status(400).json({success:false,error:'Write a message first.'});
+  const key=v12AdminChatKey(u.id,req.account.id),rows=v12Data.adminChats[key]||[];
+  const row={id:crypto.randomUUID(),from:req.account.id,fromUser:v12User(req.account),text,createdAt:new Date().toISOString()};
+  rows.push(row);v12Data.adminChats[key]=rows.slice(-300);saveV12();res.json({success:true,message:row});
+});
+app.get('/api/v12/profile/:username/reposts', requireUser, (req,res) => {
+  const u=findUsername(req.params.username);if(!u)return res.status(404).json({success:false,error:'User not found.'});
+  const items=v12Data.posts.filter(p=>(p.reposts||[]).includes(u.id)&&!p.deletedAt).map(p=>v12PostView(p,req.account));
+  res.json({success:true,posts:items});
+});
+
 // ===== 404 FOR API =====
 app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'API not found: ' + req.path }));
 
