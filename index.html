@@ -5850,7 +5850,7 @@ const A = {
         fx: [{ kind: 'twinkle', glyphs: ['✦', '★', '✧', '☾'], n: [12, 24], sz: [11, 22], dur: [3.5, 7], color: '#fde68a', glow: 'rgba(251,191,36,.9)' }],
         hat: this._svg('<path d="M42 5A23 23 0 1 0 42 49 18 18 0 1 1 42 5Z" fill="#fbbf24"/><path d="M47 16L48.9 21 54 22.2 49.9 25.4 51.2 30.6 47 27.6 42.8 30.6 44.1 25.4 40 22.2 45.1 21Z" fill="#fde68a"/>'),
         edge: this._bunting(['#10b981', '#fbbf24', '#ffffff']) }),
-      independence: S('Independence Day', '🇳🇬', 'Green & white confetti, flag-colour flags on the header, a green-white ring around the logo', '🇳🇬 Happy Independence Day! God bless Nigeria.', { hex: '#16a34a',
+      independence: S('Independence Day', '🇰🇪', 'Green & white confetti, flag-colour flags on the header, a green-white ring around the logo', '🇰🇪 Happy Independence Day! God bless Kenya.', { hex: '#16a34a',
         fx: [{ kind: 'fall', colors: ['#16a34a', '#ffffff', '#16a34a', '#4ade80'], n: [16, 30], dur: [8, 15] }],
         hat: this._svg('<rect x="9" y="4" width="3" height="46" rx="1.5" fill="#d1d5db"/><rect x="12" y="6" width="10" height="20" fill="#16a34a"/><rect x="22" y="6" width="10" height="20" fill="#fff"/><rect x="32" y="6" width="10" height="20" fill="#16a34a"/>'),
         edge: this._bunting(['#16a34a', '#ffffff', '#16a34a']) })
@@ -7478,9 +7478,9 @@ const A = {
     if (!sel.options.length) {
       sel.innerHTML = (data.options || []).map(o => `<option value="${o.id}">${o.flag} ${this._esc(o.country)}${o.live ? (o.id === 'XX' ? '' : ` — ${this._esc(o.currency)}`) : ' — Coming soon'}</option>`).join('');
       const guess = this._ppGuess();
-      sel.value = (data.options || []).some(o => o.id === guess && o.live) ? guess : ((data.options || []).find(o => o.live) || { id: 'NG' }).id;
+      sel.value = (data.options || []).some(o => o.id === guess && o.live) ? guess : ((data.options || []).find(o => o.live) || { id: 'KE' }).id;
     }
-    const opt = (data.options || []).find(o => o.id === sel.value) || { symbol: '₦', currency: 'NGN', month: 1, base: 1 };
+    const opt = (data.options || []).find(o => o.id === sel.value) || { symbol: 'KSh ', currency: 'KES', month: 150, base: 1 };
     this._coinOpt = opt;
     const fmt = (naira) => `${opt.symbol}${this._coinPrice(naira, opt).toLocaleString('en-US')}`;
     grid.innerHTML = data.packages.map((pkg, i) => {
@@ -7495,7 +7495,7 @@ const A = {
     if ((document.getElementById('customCoinAmt').value || '').trim()) this.selectCustomPkg();
   },
   // the same sum the server does, so the price shown is the price charged
-  _coinPrice(naira, opt) { return opt.currency === 'NGN' ? naira : Math.ceil(naira * opt.month / opt.base); },
+  _coinPrice(basePrice, opt) { return Math.ceil(basePrice * opt.month / opt.base); },
 
   selectPkg(i) {
     document.querySelectorAll('.pkg-card').forEach(c => c.classList.remove('sel'));
@@ -7518,7 +7518,7 @@ const A = {
       return;
     }
     const nairaPrice = Math.ceil(amt * ratePerCoin);
-    const o = this._coinOpt || { symbol: '₦', currency: 'NGN', month: 1, base: 1 };
+    const o = this._coinOpt || { symbol: 'KSh ', currency: 'KES', month: 150, base: 1 };
     priceEl.textContent = `≈ ${o.symbol}${this._coinPrice(nairaPrice, o).toLocaleString('en-US')}`;
     this._selectedPkg = { type: 'custom', coins: amt, nairaPrice };
     document.getElementById('topupPayBtn').disabled = false;
@@ -13120,7 +13120,7 @@ async _doPair() {
         <div class="pc2-tiles">${tile('fa-heart', 'Channel Reacts', d.react)}${tile('fa-square-poll-vertical', 'Poll Votes', d.vote)}</div>
         <div class="pc2-row"><span>Premium bot number</span><b>${d.number ? '+' + e(d.number) : '—'}</b></div>
         <div class="pc2-row" style="margin-bottom:.8rem"><span>Free uses reset in</span><b>${this._resetIn(Date.parse(d.resetAt))}</b></div>
-        ${(d.react.used >= d.react.limit || d.vote.used >= d.vote.limit) ? `<button class="btn bs bfw" onclick="A.closeM('premCard');A.openRefill()" style="margin-bottom:.5rem"><i class="fas fa-rotate-right"></i> Refill free uses — ₦${Number(d.refillPrice || this._refillPrice).toLocaleString()}</button>` : ''}
+        ${(d.react.used >= d.react.limit || d.vote.used >= d.vote.limit) ? `<button class="btn bs bfw" onclick="A.closeM('premCard');A.openRefill()" style="margin-bottom:.5rem"><i class="fas fa-rotate-right"></i> Refill free uses — KSh ${Number(d.refillPrice || this._refillPrice).toLocaleString()}</button>` : ''}
         <button class="btn bp bfw" onclick="A.closeM('premCard');A.openPremPay()" style="margin-bottom:.3rem"><i class="fas fa-rotate"></i> Renew Premium</button>
         <div style="font-size:.72rem;color:var(--t2);text-align:center;margin-bottom:.75rem;line-height:1.4">Starts after your current Premium ends on ${fmt(d.until)} — you don't lose any days.</div>
         <button class="btn bs bfw" onclick="A.closeM('premCard');A.go('premium')"><i class="fas fa-gem"></i> All premium benefits</button>`;
@@ -13204,7 +13204,7 @@ async _doPair() {
     document.getElementById('rfMsg').innerHTML = feature === 'cv' ? `You have used all your <b>${cv} free Poll Votes</b> for today.`
       : feature === 'cr' ? `You have used all your <b>${cr} free Channel Reacts</b> for today.` : 'Your free uses for today are finished.';
     document.getElementById('rfWhat').innerHTML = `<i class="fas fa-rotate-right" style="color:#f5b417"></i> <b>Refill</b> makes your <b>${cr} Channel Reacts</b> and <b>${cv} Poll Votes</b> free again, for today.`;
-    document.getElementById('rfPayBtn').innerHTML = `<i class="fas fa-rotate-right"></i> Refill usage — ₦${Number(this._refillPrice).toLocaleString()}`;
+    document.getElementById('rfPayBtn').innerHTML = `<i class="fas fa-rotate-right"></i> Refill usage — KSh ${Number(this._refillPrice).toLocaleString()}`;
     const coins = (this.user && this.user.coins) || 0, cb = document.getElementById('rfCoinBtn');
     cb.style.display = feature ? '' : 'none';
     cb.innerHTML = coins >= 1 ? `<span class="cr-coin">KM</span> Use coins instead (you have ${coins})` : '<span class="cr-coin">KM</span> No coins — buy coins';
@@ -13235,7 +13235,7 @@ async _doPair() {
   _pp: null, _ppMonths: 1,
   _ppGuess() {
     let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) {}
-    return { 'Africa/Lagos': 'NG', 'Africa/Accra': 'GH', 'Africa/Nairobi': 'KE', 'Africa/Dar_es_Salaam': 'TZ', 'Africa/Abidjan': 'CI', 'Africa/Dakar': 'CI', 'Africa/Douala': 'CM', 'Africa/Cairo': 'EG' }[tz] || 'XX';
+    return { 'Africa/Accra': 'GH', 'Africa/Nairobi': 'KE', 'Africa/Dar_es_Salaam': 'TZ', 'Africa/Abidjan': 'CI', 'Africa/Dakar': 'CI', 'Africa/Douala': 'CM', 'Africa/Cairo': 'EG' }[tz] || 'KE';
   },
   async openPremPay() {
     if (!this.token) { this.closeM('upgrade'); this.openM('login'); return; }
@@ -14075,7 +14075,7 @@ async function submitReportToTelegram(e) {
 <script>
 (function(){
 let WORLD_COUNTRIES=[];
-const sym={KE:'KSh ',ZA:'R',NG:'₦',GH:'GH₵',TZ:'TSh ',UG:'USh ',IN:'₹',GB:'£',EU:'€',JP:'¥',CN:'¥'};
+const sym={KE:'KSh ',ZA:'R',GH:'GH₵',TZ:'TSh ',UG:'USh ',IN:'₹',GB:'£',EU:'€',JP:'¥',CN:'¥'};
 let opts=[];
 async function loadServerCountries(){
   try {
@@ -14213,6 +14213,25 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='ppCountry'&&w
 #k12Panel.k12-announcements-view .k12-announcement-compose textarea{min-height:54px;max-height:100px;resize:vertical}
 .k12-avatar{width:38px;height:38px}
 @media(max-width:520px){.k12-chat-staff-head{padding:10px 9px;gap:6px;min-height:76px}.k12-chat-staff-head .k12-avatar{width:42px;height:42px}.k12-chat-staff-meta b{font-size:15px}.k12-chat-staff-meta small{font-size:10px}.k12-chat-headbtn{width:32px;height:34px;font-size:16px}.k12-end-chat{font-size:10px;padding:8px 7px}.k12-chat-clock{width:27px;font-size:18px}#k12Panel.k12-chat-view .k12-chat-compose{padding-left:10px;padding-right:10px}}
+
+/* Admin chat follows the active KING MD theme; announcement styling is untouched. */
+#k12Layer:has(#k12Panel.k12-chat-view){background:var(--bgo)}
+#k12Panel.k12-chat-view{border:2px solid var(--p);border-radius:24px;background:var(--bgc);color:var(--t0);box-shadow:0 18px 55px rgba(var(--p-rgb),.18)}
+#k12Panel.k12-chat-view .k12-chat-staff-head{background:var(--bgc);border-bottom:1px solid var(--bd);color:var(--t0)}
+#k12Panel.k12-chat-view .k12-chat-staff-meta small{color:var(--t2)}
+#k12Panel.k12-chat-view .k12-chat-clock{color:var(--t1)}
+#k12Panel.k12-chat-view .k12-chat-headbtn{background:var(--bgg);border:1px solid var(--bd);color:var(--t1);cursor:pointer}
+#k12Panel.k12-chat-view .k12-end-chat{background:var(--bgg);border:1px solid var(--bd);color:var(--t0)}
+#k12Panel.k12-chat-view .k12-chat-notice{background:var(--bgc);border-bottom:1px solid var(--bd);color:var(--t2)}
+#k12Panel.k12-chat-view #k12AdminHistory{background:var(--bgc)}
+#k12Panel.k12-chat-view .k12-chatbubble{background:var(--bgg);border:1px solid var(--bd);color:var(--t0)}
+#k12Panel.k12-chat-view .k12-chatbubble.mine{background:linear-gradient(120deg,var(--p),var(--s,var(--p)));border-color:transparent;color:#fff}
+#k12Panel.k12-chat-view .k12-chat-compose{background:var(--bgc);border-top:1px solid var(--bd)}
+#k12Panel.k12-chat-view .k12-chat-compose input:not([type=file]){background:var(--bg1,var(--bgg));border:1px solid var(--bd);color:var(--t0)}
+#k12Panel.k12-chat-view .k12-chat-compose input::placeholder{color:var(--t2)}
+#k12Panel.k12-chat-view .k12-photo-pick{background:var(--bgg);border:1px solid var(--bd);color:var(--t0)}
+#k12Panel.k12-chat-view .k12-send{background:linear-gradient(110deg,var(--p),var(--s,var(--p)));color:#fff}
+
 </style>
 <div id="kingV12Dock" aria-label="Announcements shortcut">
   <button class="k12-fab" id="k12AnnFab" aria-label="Announcements" title="Announcements"><i class="fa-solid fa-bullhorn"></i></button>
