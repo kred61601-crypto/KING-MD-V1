@@ -296,7 +296,7 @@ function isOwner(email, phone) {
 
 function isPremiumUser(u) {
   if (!u) return false;
-  if (isOwner(u.email, u.phone)) return true;
+  if (isOwner(u.email, u.phone) || u.isAdmin === true) return true;
   const until = Date.parse(u.premiumUntil || u.proPlanUntil || '');
   if (Number.isFinite(until)) return until > Date.now();
   return u.isPremium === true || u.proPlan === true;
@@ -340,7 +340,7 @@ function saveUsers() {
 function publicUser(u) {
   if (!u) return null;
   const x = { ...u };
-  delete x.password; delete x.providerId; delete x.email; delete x.phone;
+  delete x.password; delete x.providerId; delete x.email; delete x.phone; delete x.adminPreviousPremium;
   x.avatar = u.avatar || u.photo || '';
   x.photo = u.photo || u.avatar || '';
   x.cover = u.cover || '';
@@ -352,7 +352,7 @@ function publicUser(u) {
   x.followersCount = (u.followers || []).length;
   x.followingCount = (u.following || []).length;
   x.likesCount = Number(u.likes || 0);
-  x.botSpaces = Number(u.botSpaces || (x.isPremium ? PREMIUM_SLOTS : FREE_SLOTS));
+  x.botSpaces = x.isAdmin ? 999999 : Number(u.botSpaces || (x.isPremium ? PREMIUM_SLOTS : FREE_SLOTS));
   x.usedSpaces = uniqueBots(botRecords.filter(b => b.ownerId === u.id)).length;
   x.coins = Number(u.coins || 0);
   return x;
@@ -653,6 +653,8 @@ app.post('/api/report', async (req, res) => {
 function requireReportAdmin(req, res, next) {
   if (!(req.account && (req.account.isAdmin || isOwner(req.account.email, req.account.phone))))
     return res.status(403).json({ success: false, error: 'Admin only' });
+  if (!isOwner(req.account.email,req.account.phone) && Array.isArray(req.account.adminPermissions) && !req.account.adminPermissions.includes('support'))
+    return res.status(403).json({success:false,error:'Your admin role does not include support access.'});
   next();
 }
 app.get('/api/admin/reports', requireUser, requireReportAdmin, (req, res) => {
@@ -808,7 +810,7 @@ app.post('/request-qr', async (req, res) => {
   const account = currentUser(req);
   if (account) {
     const myUnique = uniqueBots(botRecords.filter(b => b.ownerId === account.id));
-    const allowed = Math.max(1, Number(account.botSpaces || (isPremiumUser(account) ? PREMIUM_SLOTS : (adminControls.defaultBotSpaces || FREE_SLOTS))));
+    const allowed = isAdminAccount(account) ? 999999 : Math.max(1, Number(account.botSpaces || (isPremiumUser(account) ? PREMIUM_SLOTS : (adminControls.defaultBotSpaces || FREE_SLOTS))));
     if (myUnique.length >= allowed) return res.status(403).json({ success: false, code: 'NO_BOT_SPACE', error: 'You have used all ' + allowed + ' bot spaces.' });
   }
   if (botSettings && botSettings.botCommands === false) return res.status(403).json({ success: false, error: 'Bot commands are turned OFF by the owner.' });
@@ -881,7 +883,7 @@ app.post('/request-pairing', async (req, res) => {
   if (account) {
     const myUnique = uniqueBots(botRecords.filter(b => b.ownerId === account.id));
     const alreadyOwned = myUnique.some(b => normalizePhone(b.number) === phoneNumber);
-    const allowed = Math.max(1, Number(account.botSpaces || (isPremiumUser(account) ? PREMIUM_SLOTS : (adminControls.defaultBotSpaces || FREE_SLOTS))));
+    const allowed = isAdminAccount(account) ? 999999 : Math.max(1, Number(account.botSpaces || (isPremiumUser(account) ? PREMIUM_SLOTS : (adminControls.defaultBotSpaces || FREE_SLOTS))));
     if (!alreadyOwned && myUnique.length >= allowed) {
       return res.status(403).json({ success: false, code: 'NO_BOT_SPACE', error: 'You have used all ' + allowed + ' bot spaces.' });
     }
@@ -1612,8 +1614,23 @@ async function readFleetStatus() {
 }
 
 function adminOnly(req, res, next) {
-  if (!(req.account && (req.account.isAdmin || isOwner(req.account.email, req.account.phone)))) {
+  const account=req.account;
+  if (!(account && (account.isAdmin || isOwner(account.email, account.phone)))) {
     return res.status(403).json({ success: false, error: 'Admin only' });
+  }
+  // The owner always has full access. Delegated admins receive only the areas
+  // explicitly selected by the owner; older admins without a permissions list
+  // keep their existing access so deployments are not unexpectedly locked out.
+  if (!isOwner(account.email, account.phone) && Array.isArray(account.adminPermissions)) {
+    const p=String(req.path||'');
+    let area='settings';
+    if (/\/users?(\/|$)/.test(p)) area='users';
+    else if (/monitoring|fleet|engine|server|bot-record|bots/.test(p)) area='servers';
+    else if (/mpesa|payments?|premium|redeemcodes/.test(p)) area='payments';
+    else if (/announcements|broadcast|notifications/.test(p)) area='announcements';
+    else if (/reports|ratings|private-support|admin-chat|support/.test(p)) area='support';
+    else if (/community/.test(p)) area='community';
+    if (!account.adminPermissions.includes(area)) return res.status(403).json({success:false,error:`Your admin role does not include ${area} access. Ask the owner to update your permissions.`});
   }
   next();
 }
@@ -1867,14 +1884,43 @@ app.post('/api/admin/users/:userId/chatfreeze', requireUser, adminOnly, (req, re
   res.json({ success: true, chatBanned: u.chatBanned });
 });
 
+app.post('/api/admin/users/:userId/role', requireUser, adminOnly, (req,res) => {
+  if (!isOwner(req.account.email,req.account.phone)) return res.status(403).json({success:false,error:'Only the owner can appoint or remove admins and moderators.'});
+  const u=users.find(x=>x.id===req.params.userId);
+  if(!u) return res.status(404).json({success:false,error:'User not found.'});
+  if(isOwner(u.email,u.phone)) return res.status(403).json({success:false,error:'Owner account is protected.'});
+  const role=String((req.body||{}).role||'').toLowerCase();
+  if(!['admin','moderator','user'].includes(role)) return res.status(400).json({success:false,error:'Choose admin, moderator, or user.'});
+  u.isAdmin=role==='admin'; u.isModerator=role==='moderator';
+  if(role==='admin') {
+    if (!u.adminPreviousPremium) u.adminPreviousPremium={isPremium:!!u.isPremium,proPlan:!!u.proPlan,premiumUntil:u.premiumUntil||null,proPlanUntil:u.proPlanUntil||null};
+    u.isVerified=true; u.isPremium=true; u.proPlan=true;
+    u.premiumUntil=null; u.proPlanUntil=null; // Admin Premium never expires.
+    u.botSpaces=999999;
+    const allowed=['users','servers','payments','announcements','support','settings','community'];
+    const requested=Array.isArray((req.body||{}).permissions) ? (req.body.permissions||[]) : ['users','support','announcements'];
+    u.adminPermissions=[...new Set(requested.map(x=>String(x).toLowerCase()).filter(x=>allowed.includes(x)))];
+  } else {
+    delete u.adminPermissions;
+    if(role==='moderator') u.isVerified=true;
+    if(u.adminPreviousPremium) {
+      u.isPremium=!!u.adminPreviousPremium.isPremium; u.proPlan=!!u.adminPreviousPremium.proPlan;
+      u.premiumUntil=u.adminPreviousPremium.premiumUntil; u.proPlanUntil=u.adminPreviousPremium.proPlanUntil;
+      delete u.adminPreviousPremium;
+    }
+  }
+  saveUsers(); res.json({success:true,user:publicUser(u),role,permissions:u.adminPermissions||[]});
+});
+
 app.post('/api/admin/users/:userId/:action', requireUser, adminOnly, (req, res) => {
   const u = users.find(x => x.id === req.params.userId);
   if (!u) return res.status(404).json({ success: false, error: 'User not found.' });
   if (isOwner(u.email, u.phone) && req.params.action !== 'verify') return res.status(403).json({ success: false, error: 'Owner account is protected.' });
   const action = req.params.action;
+  if (action === 'promote' && !isOwner(req.account.email,req.account.phone)) return res.status(403).json({success:false,error:'Only the owner can appoint or remove admins.'});
   if (action === 'verify') u.isVerified = !u.isVerified;
   else if (action === 'freeze') u.banned = !u.banned;
-  else if (action === 'promote') u.isAdmin = !u.isAdmin;
+  else if (action === 'promote') { u.isAdmin = !u.isAdmin; if (u.isAdmin) { if (!u.adminPreviousPremium) u.adminPreviousPremium={isPremium:!!u.isPremium,proPlan:!!u.proPlan,premiumUntil:u.premiumUntil||null,proPlanUntil:u.proPlanUntil||null}; u.isVerified = true; u.isPremium = true; u.proPlan = true; u.premiumUntil = null; u.proPlanUntil = null; u.botSpaces = 999999; u.adminPermissions = ['users','support','announcements']; } else { delete u.adminPermissions; if (u.adminPreviousPremium) { u.isPremium=!!u.adminPreviousPremium.isPremium; u.proPlan=!!u.adminPreviousPremium.proPlan; u.premiumUntil=u.adminPreviousPremium.premiumUntil; u.proPlanUntil=u.adminPreviousPremium.proPlanUntil; delete u.adminPreviousPremium; } } }
   else return res.status(400).json({ success: false, error: 'Unsupported action.' });
   saveUsers();
   res.json({ success: true, user: publicUser(u) });
@@ -2655,7 +2701,13 @@ if (!Array.isArray(v12Data.posts)) v12Data.posts = [];
 if (!v12Data.aiChats || typeof v12Data.aiChats !== 'object') v12Data.aiChats = {};
 if (!v12Data.adminChats || typeof v12Data.adminChats !== 'object') v12Data.adminChats = {};
 function saveV12() { saveJsonFile(V12_FILE, v12Data); }
-function v12User(u) { return { id:u.id, username:u.username || u.name || 'User', name:u.name || u.username || 'User', avatar:u.avatar || u.photo || '', isAdmin:isAdminAccount(u), isVerified:!!(u.isVerified || isAdminAccount(u)), isPremium:!!(u.isPremium || u.proPlan) }; }
+function v12User(u) { return { id:u.id, username:u.username || u.name || 'User', name:u.name || u.username || 'User', avatar:u.avatar || u.photo || '', isAdmin:isAdminAccount(u), isModerator:!!u.isModerator, isVerified:!!(u.isVerified || isAdminAccount(u)), isPremium:isPremiumUser(u) }; }
+function isV12Staff(u) { return !!(u && (isAdminAccount(u) || u.isModerator === true)); }
+function requireV12Staff(req,res,next) { if (!isV12Staff(req.account)) return res.status(403).json({success:false,error:'Admin or moderator only'}); next(); }
+function v12FreshMessages(rows) { const cutoff=Date.now()-24*60*60*1000; return (Array.isArray(rows)?rows:[]).filter(m=>Date.parse(m.createdAt||'')>cutoff); }
+function pruneV12Chats() { let changed=false; for (const [key,rows] of Object.entries(v12Data.adminChats)) { const fresh=v12FreshMessages(rows); if (fresh.length !== (Array.isArray(rows)?rows.length:0)) { v12Data.adminChats[key]=fresh; changed=true; } } if(changed) saveV12(); }
+pruneV12Chats();
+const v12ChatPruner=setInterval(pruneV12Chats, 60*60*1000); if(v12ChatPruner.unref) v12ChatPruner.unref();
 function v12PostView(p, me) {
   const likes = Array.isArray(p.likes) ? p.likes : [], reposts = Array.isArray(p.reposts) ? p.reposts : [];
   const comments = Array.isArray(p.comments) ? p.comments : [];
@@ -2667,7 +2719,7 @@ function v12PostView(p, me) {
 }
 function v12AdminChatKey(userId, adminId) { return String(userId) + ':' + String(adminId); }
 app.get('/api/v12/admins', requireUser, (req,res) => {
-  const admins=users.filter(isAdminAccount).map(v12User);
+  const admins=users.filter(isV12Staff).map(v12User);
   res.json({success:true,admins});
 });
 app.get('/api/v12/ai/history', requireUser, (req,res) => {
@@ -2684,20 +2736,25 @@ app.post('/api/v12/ai/chat', requireUser, (req,res) => {
   res.json({success:true,messages:v12Data.aiChats[req.account.id]});
 });
 app.get('/api/v12/admin-chat/:adminId', requireUser, (req,res) => {
-  const admin=users.find(u=>u.id===String(req.params.adminId) && isAdminAccount(u));
+  const admin=users.find(u=>u.id===String(req.params.adminId) && isV12Staff(u));
   if(!admin) return res.status(404).json({success:false,error:'Admin not found.'});
   const key=v12AdminChatKey(req.account.id,admin.id);
-  res.json({success:true,admin:v12User(admin),messages:v12Data.adminChats[key]||[]});
+  pruneV12Chats(); res.json({success:true,admin:v12User(admin),messages:v12FreshMessages(v12Data.adminChats[key])});
 });
 app.post('/api/v12/admin-chat/:adminId', requireUser, (req,res) => {
-  const admin=users.find(u=>u.id===String(req.params.adminId) && isAdminAccount(u));
+  const admin=users.find(u=>u.id===String(req.params.adminId) && isV12Staff(u));
   if(!admin) return res.status(404).json({success:false,error:'Admin not found.'});
   const message=String((req.body||{}).message||'').trim().slice(0,2000);
   if(!message) return res.status(400).json({success:false,error:'Write a message first.'});
-  const key=v12AdminChatKey(req.account.id,admin.id), rows=v12Data.adminChats[key]||[];
+  const key=v12AdminChatKey(req.account.id,admin.id), rows=v12FreshMessages(v12Data.adminChats[key]);
   const row={id:crypto.randomUUID(),from:req.account.id,fromUser:v12User(req.account),text:message,createdAt:new Date().toISOString()};
-  rows.push(row); v12Data.adminChats[key]=rows.slice(-300); saveV12();
-  res.json({success:true,message:row});
+  rows.push(row);
+  if(/^@AI\s+/i.test(message)) {
+    const prompt=message.replace(/^@AI\s+/i,'').trim();
+    if(prompt) { const reply=supportAnswer(prompt,rows.slice(-12).map(m=>({role:m.from===req.account.id?'user':'assistant',content:m.text}))); rows.push({id:crypto.randomUUID(),from:'ai',fromUser:{id:'ai',name:'KING MD AI',avatar:'',isVerified:true},text:String(reply||'I am KING MD AI. How can I help?'),createdAt:new Date().toISOString()}); }
+  }
+  v12Data.adminChats[key]=rows.slice(-300); saveV12();
+  res.json({success:true,message:row,messages:v12FreshMessages(rows)});
 });
 app.get('/api/v12/announcements', requireUser, (req,res) => {
   const posts=v12Data.posts.filter(p=>!p.deletedAt).map(p=>v12PostView(p,req.account));
@@ -2753,22 +2810,23 @@ app.post('/api/v12/announcements/:id/comments', requireUser, (req,res) => {
 });
 
 
-app.get('/api/v12/admin/inbox', requireUser, requireReportAdmin, (req,res) => {
+app.get('/api/v12/admin/inbox', requireUser, requireV12Staff, (req,res) => {
   const rows=Object.entries(v12Data.adminChats).map(([key,msgs])=>{
     const [userId,adminId]=key.split(':'); if(adminId!==req.account.id)return null;
-    const u=users.find(x=>x.id===userId);const last=(msgs||[]).slice(-1)[0];
+    const fresh=v12FreshMessages(msgs); if(!fresh.length)return null;
+    const u=users.find(x=>x.id===userId);const last=fresh.slice(-1)[0];
     return u?{user:v12User(u),lastMessage:last?.text||'',updatedAt:last?.createdAt||''}:null;
   }).filter(Boolean).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
   res.json({success:true,threads:rows});
 });
-app.get('/api/v12/admin/inbox/:userId', requireUser, requireReportAdmin, (req,res) => {
+app.get('/api/v12/admin/inbox/:userId', requireUser, requireV12Staff, (req,res) => {
   const u=users.find(x=>x.id===String(req.params.userId));if(!u)return res.status(404).json({success:false,error:'User not found.'});
-  res.json({success:true,user:v12User(u),messages:v12Data.adminChats[v12AdminChatKey(u.id,req.account.id)]||[]});
+  res.json({success:true,user:v12User(u),messages:v12FreshMessages(v12Data.adminChats[v12AdminChatKey(u.id,req.account.id)])});
 });
-app.post('/api/v12/admin/inbox/:userId', requireUser, requireReportAdmin, (req,res) => {
+app.post('/api/v12/admin/inbox/:userId', requireUser, requireV12Staff, (req,res) => {
   const u=users.find(x=>x.id===String(req.params.userId));if(!u)return res.status(404).json({success:false,error:'User not found.'});
   const text=String((req.body||{}).message||'').trim().slice(0,2000);if(!text)return res.status(400).json({success:false,error:'Write a message first.'});
-  const key=v12AdminChatKey(u.id,req.account.id),rows=v12Data.adminChats[key]||[];
+  const key=v12AdminChatKey(u.id,req.account.id),rows=v12FreshMessages(v12Data.adminChats[key]);
   const row={id:crypto.randomUUID(),from:req.account.id,fromUser:v12User(req.account),text,createdAt:new Date().toISOString()};
   rows.push(row);v12Data.adminChats[key]=rows.slice(-300);saveV12();res.json({success:true,message:row});
 });
