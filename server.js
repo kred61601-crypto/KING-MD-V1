@@ -344,7 +344,8 @@ function publicUser(u) {
   x.avatar = u.avatar || u.photo || '';
   x.photo = u.photo || u.avatar || '';
   x.cover = u.cover || '';
-  x.isAdmin = !!(u.isAdmin || isOwner(u.email, u.phone));
+  x.isOwner = isOwner(u.email, u.phone);
+  x.isAdmin = !!(u.isAdmin || x.isOwner);
   x.isPremium = isPremiumUser(u);
   x.proPlan = x.isPremium;
   x.isVerified = !!(x.isAdmin || x.isPremium || (Date.parse(u.verificationUntil || '') > Date.now()));
@@ -1862,7 +1863,7 @@ app.get('/api/admin/users', requireUser, adminOnly, (req, res) => {
   const found = users.filter(u => !q || [u.username, u.email, u.phone].some(v => String(v || '').toLowerCase().includes(q)));
   res.json({
     success: true, total: found.length,
-    users: found.map(u => ({ ...publicUser(u), _id: u.id, email: u.email, referralCount: (u.referrals || []).length, banned: !!u.banned, chatBanned: !!u.chatBanned, verified: !!(u.isVerified || u.isAdmin) }))
+    users: found.map(u => ({ ...publicUser(u), isOwner: isOwner(u.email, u.phone), _id: u.id, email: u.email, referralCount: (u.referrals || []).length, banned: !!u.banned, chatBanned: !!u.chatBanned, verified: !!(u.isVerified || u.isAdmin) }))
   });
 });
 
@@ -1915,7 +1916,7 @@ app.post('/api/admin/users/:userId/role', requireUser, adminOnly, (req,res) => {
 app.post('/api/admin/users/:userId/:action', requireUser, adminOnly, (req, res) => {
   const u = users.find(x => x.id === req.params.userId);
   if (!u) return res.status(404).json({ success: false, error: 'User not found.' });
-  if (isOwner(u.email, u.phone) && req.params.action !== 'verify') return res.status(403).json({ success: false, error: 'Owner account is protected.' });
+  if (isOwner(u.email, u.phone)) return res.status(403).json({ success: false, error: 'Owner account is permanently protected.' });
   const action = req.params.action;
   if (action === 'promote' && !isOwner(req.account.email,req.account.phone)) return res.status(403).json({success:false,error:'Only the owner can appoint or remove admins.'});
   if (action === 'verify') u.isVerified = !u.isVerified;
@@ -2744,10 +2745,11 @@ app.get('/api/v12/admin-chat/:adminId', requireUser, (req,res) => {
 app.post('/api/v12/admin-chat/:adminId', requireUser, (req,res) => {
   const admin=users.find(u=>u.id===String(req.params.adminId) && isV12Staff(u));
   if(!admin) return res.status(404).json({success:false,error:'Admin not found.'});
-  const message=String((req.body||{}).message||'').trim().slice(0,2000);
-  if(!message) return res.status(400).json({success:false,error:'Write a message first.'});
+  const body=req.body||{}, message=String(body.message||'').trim().slice(0,2000), photo=String(body.photo||'');
+  if(!message&&!photo) return res.status(400).json({success:false,error:'Write a message or attach a photo.'});
+  if(photo && (photo.length>2_900_000 || !/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(photo))) return res.status(400).json({success:false,error:'Attach a supported image smaller than 2 MB.'});
   const key=v12AdminChatKey(req.account.id,admin.id), rows=v12FreshMessages(v12Data.adminChats[key]);
-  const row={id:crypto.randomUUID(),from:req.account.id,fromUser:v12User(req.account),text:message,createdAt:new Date().toISOString()};
+  const row={id:crypto.randomUUID(),from:req.account.id,fromUser:v12User(req.account),text:message,photo:photo||'',createdAt:new Date().toISOString()};
   rows.push(row);
   if(/^@AI\s+/i.test(message)) {
     const prompt=message.replace(/^@AI\s+/i,'').trim();
@@ -2815,7 +2817,7 @@ app.get('/api/v12/admin/inbox', requireUser, requireV12Staff, (req,res) => {
     const [userId,adminId]=key.split(':'); if(adminId!==req.account.id)return null;
     const fresh=v12FreshMessages(msgs); if(!fresh.length)return null;
     const u=users.find(x=>x.id===userId);const last=fresh.slice(-1)[0];
-    return u?{user:v12User(u),lastMessage:last?.text||'',updatedAt:last?.createdAt||''}:null;
+    return u?{user:v12User(u),lastMessage:last?.text||(last?.photo?'📷 Photo attachment':''),updatedAt:last?.createdAt||''}:null;
   }).filter(Boolean).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
   res.json({success:true,threads:rows});
 });
@@ -2825,9 +2827,11 @@ app.get('/api/v12/admin/inbox/:userId', requireUser, requireV12Staff, (req,res) 
 });
 app.post('/api/v12/admin/inbox/:userId', requireUser, requireV12Staff, (req,res) => {
   const u=users.find(x=>x.id===String(req.params.userId));if(!u)return res.status(404).json({success:false,error:'User not found.'});
-  const text=String((req.body||{}).message||'').trim().slice(0,2000);if(!text)return res.status(400).json({success:false,error:'Write a message first.'});
+  const body=req.body||{}, text=String(body.message||'').trim().slice(0,2000), photo=String(body.photo||'');
+  if(!text&&!photo)return res.status(400).json({success:false,error:'Write a reply or attach a photo.'});
+  if(photo && (photo.length>2_900_000 || !/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(photo)))return res.status(400).json({success:false,error:'Attach a supported image smaller than 2 MB.'});
   const key=v12AdminChatKey(u.id,req.account.id),rows=v12FreshMessages(v12Data.adminChats[key]);
-  const row={id:crypto.randomUUID(),from:req.account.id,fromUser:v12User(req.account),text,createdAt:new Date().toISOString()};
+  const row={id:crypto.randomUUID(),from:req.account.id,fromUser:v12User(req.account),text,photo:photo||'',createdAt:new Date().toISOString()};
   rows.push(row);v12Data.adminChats[key]=rows.slice(-300);saveV12();res.json({success:true,message:row});
 });
 app.get('/api/v12/profile/:username/reposts', requireUser, (req,res) => {
