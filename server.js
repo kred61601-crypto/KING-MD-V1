@@ -25,11 +25,11 @@ const BOTS_FILE = path.join(DATA_DIR, 'bots.json');
 const PAIR_BRIDGE_KEY = process.env.PAIR_BRIDGE_KEY || 'KINGMD-PAIR-BRIDGE-2026-25d149ee52d161be9b76029bda1267b7';
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const SERVERS_FILE = path.join(DATA_DIR, 'servers.json');
-const DEFAULT_ENGINE_URLS = (process.env.SERVERS || process.env.ENGINE_URLS || process.env.ENGINE_URL || 'https://king-md-v4-a6ls.onrender.com')
+const DEFAULT_ENGINE_URLS = (process.env.SERVERS || process.env.ENGINE_URLS || process.env.ENGINE_URL || 'https://king-md-v4-a6ls.onrender.com,https://king-md-v4-1-az8l.onrender.com')
   .split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
 let SERVER_LIST = loadJsonFile(SERVERS_FILE, null);
 if (!Array.isArray(SERVER_LIST) || !SERVER_LIST.length) {
-  SERVER_LIST = DEFAULT_ENGINE_URLS.map((url, i) => ({ id: 'server-' + (i + 1), name: 'KING MD Server ' + (i + 1), url, capacity: Number(process.env.SLOTS_PER_SERVER || 15), enabled: true, createdAt: new Date().toISOString() }));
+  SERVER_LIST = DEFAULT_ENGINE_URLS.map((url, i) => ({ id: 'server-' + (i + 1), name: 'KING MD Server ' + (i + 1), url, capacity: Number(process.env.SLOTS_PER_SERVER || 25), enabled: true, createdAt: new Date().toISOString() }));
   saveJsonFile(SERVERS_FILE, SERVER_LIST);
 }
 let ENGINE_URLS = [];
@@ -53,7 +53,7 @@ function serverInfoForEngine(engineUrl) {
 }
 function serverStatsConfig() {
   return { totalServers: SERVER_LIST.length, activeServers: ENGINE_URLS.length,
-    totalSlots: SERVER_LIST.filter(x => x.enabled !== false).reduce((n, x) => n + Math.max(0, Number(x.capacity) || 15), 0) };
+    totalSlots: SERVER_LIST.filter(x => x.enabled !== false).reduce((n, x) => n + Math.max(0, Number(x.capacity) || 25), 0) };
 }
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024 } });
@@ -77,6 +77,54 @@ function saveJsonFile(file, value) {
   fs.writeFileSync(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
   fs.renameSync(tmp, file);
 }
+
+// Persistent owner controls used by Admin → Page Management.
+const ADMIN_CONTROLS_FILE = path.join(DATA_DIR, 'admin-controls.json');
+const BUILTIN_STICKERS = [
+  { id: 'thanks', name: 'Thank you', src: '/stickers/thanks.svg?v=1', builtin: true },
+  { id: 'ok', name: 'Okay', src: '/stickers/ok.svg?v=1', builtin: true },
+  { id: 'lol', name: 'LOL', src: '/stickers/lol.svg?v=1', builtin: true },
+  { id: 'sorry', name: 'Sorry', src: '/stickers/sorry.svg?v=1', builtin: true },
+  { id: 'congrats', name: 'Congrats', src: '/stickers/congrats.svg?v=1', builtin: true }
+];
+const DEFAULT_ADMIN_CONTROLS = {
+  pages: { channelReact: true, channelVote: true, manageBot: true, referEarn: true },
+  maintenanceMode: false, paymentsOff: false, defaultBotSpaces: 3,
+  freeLimits: { react: 3, vote: 3, max: 50 },
+  ads: { banner: false, popunder: false, socialbar: false, adcoin: false },
+  app: { disabled: false, useSite: false }, season: '',
+  stickers: BUILTIN_STICKERS.map(x => ({ ...x, premium: false, hidden: false })),
+  followJobs: [], dailyUsage: {}
+};
+let adminControls = loadJsonFile(ADMIN_CONTROLS_FILE, null);
+if (!adminControls || typeof adminControls !== 'object' || Array.isArray(adminControls)) adminControls = {};
+adminControls = {
+  ...DEFAULT_ADMIN_CONTROLS, ...adminControls,
+  pages: { ...DEFAULT_ADMIN_CONTROLS.pages, ...(adminControls.pages || {}) },
+  freeLimits: { ...DEFAULT_ADMIN_CONTROLS.freeLimits, ...(adminControls.freeLimits || {}) },
+  ads: { ...DEFAULT_ADMIN_CONTROLS.ads, ...(adminControls.ads || {}) },
+  app: { ...DEFAULT_ADMIN_CONTROLS.app, ...(adminControls.app || {}) },
+  stickers: Array.isArray(adminControls.stickers) ? adminControls.stickers : DEFAULT_ADMIN_CONTROLS.stickers,
+  followJobs: Array.isArray(adminControls.followJobs) ? adminControls.followJobs : [],
+  dailyUsage: adminControls.dailyUsage && typeof adminControls.dailyUsage === 'object' ? adminControls.dailyUsage : {}
+};
+function saveAdminControls() { saveJsonFile(ADMIN_CONTROLS_FILE, adminControls); }
+function dailyActionAllowed(account, kind) {
+  if (isPremiumUser(account)) return { ok:true, used:0, limit:999 };
+  const day=new Date().toISOString().slice(0,10), key=account.id+'|'+day;
+  const row=adminControls.dailyUsage[key] || { react:0, vote:0 };
+  const limit=Math.max(0,Number(adminControls.freeLimits[kind]||0));
+  return { ok:limit>0 && Number(row[kind]||0)<limit, used:Number(row[kind]||0), limit };
+}
+function recordDailyAction(account, kind) {
+  const day=new Date().toISOString().slice(0,10), key=account.id+'|'+day;
+  const row=adminControls.dailyUsage[key] || { react:0, vote:0 };
+  row[kind]=Number(row[kind]||0)+1; adminControls.dailyUsage[key]=row;
+  const cutoff=Date.now()-3*86400000;
+  for(const k of Object.keys(adminControls.dailyUsage)) { const d=k.split('|').pop(); if(Date.parse(d+'T00:00:00Z')<cutoff) delete adminControls.dailyUsage[k]; }
+  saveAdminControls();
+}
+function publicStickers() { return adminControls.stickers.filter(x => !x.hidden).map(({ hidden, ...x }) => x); }
 
 function normalizePhone(p) {
   let s = String(p || '').replace(/[\s\-\(\)\+]/g, '');
@@ -299,7 +347,7 @@ function publicUser(u) {
   x.isAdmin = !!(u.isAdmin || isOwner(u.email, u.phone));
   x.isPremium = isPremiumUser(u);
   x.proPlan = x.isPremium;
-  x.isVerified = !!(x.isAdmin || x.isPremium);
+  x.isVerified = !!(x.isAdmin || x.isPremium || (Date.parse(u.verificationUntil || '') > Date.now()));
   x.verified = x.isVerified;
   x.followersCount = (u.followers || []).length;
   x.followingCount = (u.following || []).length;
@@ -340,6 +388,318 @@ function requireUser(req, res, next) {
   req.account = u;
   next();
 }
+
+// ===== SUPPORT REPORTS + KING MD AI SUPPORT =====
+const REPORTS_FILE = path.join(DATA_DIR, 'reports.json');
+let supportReports = loadJsonFile(REPORTS_FILE, []);
+if (!Array.isArray(supportReports)) supportReports = [];
+const supportSessions = new Map();
+const RATINGS_FILE = path.join(DATA_DIR, 'ratings.json');
+let siteRatings = loadJsonFile(RATINGS_FILE, []);
+if (!Array.isArray(siteRatings)) siteRatings = [];
+const ANNOUNCEMENTS_FILE = path.join(DATA_DIR, 'announcements.json');
+let announcements = loadJsonFile(ANNOUNCEMENTS_FILE, []);
+if (!Array.isArray(announcements)) announcements = [];
+const REDEEM_CODES_FILE = path.join(DATA_DIR, 'redeem-codes.json');
+let redeemCodes = loadJsonFile(REDEEM_CODES_FILE, []);
+if (!Array.isArray(redeemCodes)) redeemCodes = [];
+const PRIVATE_SUPPORT_FILE = path.join(DATA_DIR, 'private-support.json');
+let privateSupport = loadJsonFile(PRIVATE_SUPPORT_FILE, {});
+if (!privateSupport || typeof privateSupport !== 'object' || Array.isArray(privateSupport)) privateSupport = {};
+function savePrivateSupport() { saveJsonFile(PRIVATE_SUPPORT_FILE, privateSupport); }
+function isAdminAccount(u) { return !!(u && (u.isAdmin || isOwner(u.email, u.phone))); }
+
+// Ratings API used by the in-app rating prompt and Admin > Ratings.
+app.post('/api/rating', (req, res) => {
+  const b = req.body || {}, stars = Math.max(1, Math.min(5, Math.round(Number(b.stars) || 0)));
+  if (!stars) return res.status(400).json({ success: false, error: 'Choose a star rating first.' });
+  const account = currentUser(req);
+  const row = { id: crypto.randomUUID(), userId: account ? account.id : null, username: account ? account.username : String(b.name || 'Guest').slice(0, 60), stars, comment: String(b.comment || '').trim().slice(0, 500), feature: String(b.feature || 'site').slice(0, 80), createdAt: new Date().toISOString() };
+  siteRatings.unshift(row); siteRatings = siteRatings.slice(0, 2000); saveJsonFile(RATINGS_FILE, siteRatings);
+  if (account) { account.ratingDismissed = true; saveUsers(); }
+  res.json({ success: true });
+});
+app.post('/api/rating/dismiss', (req, res) => { const account = currentUser(req); if (account) { account.ratingDismissed = true; saveUsers(); } res.json({ success: true }); });
+app.get('/api/admin/ratings', requireUser, requireReportAdmin, (req, res) => {
+  const total = siteRatings.length, average = total ? siteRatings.reduce((n, x) => n + Number(x.stars || 0), 0) / total : 0;
+  const distribution = {}; for (let i = 1; i <= 5; i++) { const count = siteRatings.filter(x => Number(x.stars) === i).length; distribution[i] = { count, percent: total ? Math.round(count * 100 / total) : 0 }; }
+  res.json({ success: true, total, average, distribution, comments: siteRatings.filter(x => x.comment).slice(0, 50).map(x => ({ username: x.username, stars: x.stars, comment: x.comment, createdAt: x.createdAt })) });
+});
+
+// Private one-to-one support inbox. A normal account can only access its own thread;
+// the inbox and replies are restricted to administrators.
+function supportThread(user) {
+  const id = String(user.id); if (!Array.isArray(privateSupport[id])) privateSupport[id] = [];
+  return privateSupport[id];
+}
+function validSupportPhoto(photo) {
+  return !photo || (typeof photo === 'string' && photo.length <= 2_900_000 && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(photo));
+}
+app.get('/api/admin-chat/messages', requireUser, (req, res) => res.json({ success: true, messages: supportThread(req.account) }));
+app.post('/api/admin-chat/messages', requireUser, (req, res) => {
+  const b = req.body || {}, text = String(b.message || '').trim().slice(0, 2000), photo = b.photo || '';
+  if (!text && !photo) return res.status(400).json({ success: false, error: 'Write a message or attach a photo.' });
+  if (!validSupportPhoto(photo)) return res.status(400).json({ success: false, error: 'Please attach an image smaller than 2 MB.' });
+  const row = { id: crypto.randomUUID(), from: 'user', userId: req.account.id, username: req.account.username, message: text, photo: photo || null, createdAt: new Date().toISOString(), read: false };
+  const thread = supportThread(req.account); thread.push(row); privateSupport[req.account.id] = thread.slice(-300); savePrivateSupport();
+  res.json({ success: true, message: row });
+});
+app.get('/api/admin/private-support', requireUser, requireReportAdmin, (req, res) => {
+  const threads = Object.entries(privateSupport).map(([userId, msgs]) => {
+    const last = (msgs || []).slice(-1)[0]; const u = users.find(x => x.id === userId);
+    return { userId, username: (u && u.username) || (last && last.username) || 'User', count: (msgs || []).length, unread: (msgs || []).filter(m => m.from === 'user' && !m.read).length, lastMessage: last ? (last.message || (last.photo ? '📷 Photo attachment' : '')) : '', updatedAt: last && last.createdAt };
+  }).sort((a,b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+  res.json({ success: true, threads });
+});
+app.get('/api/admin/private-support/:userId', requireUser, requireReportAdmin, (req, res) => {
+  const msgs = privateSupport[String(req.params.userId)] || []; msgs.forEach(m => { if (m.from === 'user') m.read = true; }); savePrivateSupport();
+  res.json({ success: true, messages: msgs.map(m => ({ ...m })) });
+});
+app.post('/api/admin/private-support/:userId', requireUser, requireReportAdmin, (req, res) => {
+  const userId = String(req.params.userId), b = req.body || {}, message = String(b.message || '').trim().slice(0, 2000), photo = b.photo || '';
+  if (!users.some(u => u.id === userId)) return res.status(404).json({ success: false, error: 'User not found.' });
+  if (!message && !photo) return res.status(400).json({ success: false, error: 'Write a reply or attach a photo.' });
+  if (!validSupportPhoto(photo)) return res.status(400).json({ success: false, error: 'Please attach an image smaller than 2 MB.' });
+  const row = { id: crypto.randomUUID(), from: 'admin', userId, username: req.account.username || 'KING MD Admin', message, photo: photo || null, createdAt: new Date().toISOString(), read: false };
+  if (!Array.isArray(privateSupport[userId])) privateSupport[userId] = []; privateSupport[userId].push(row); privateSupport[userId] = privateSupport[userId].slice(-300); savePrivateSupport();
+  res.json({ success: true, message: row });
+});
+
+// Announcements power the home ticker, What's New admin panel and Change Log.
+app.get('/api/announcements', (req,res)=>{
+  const active=announcements.filter(x=>x.active!==false);
+  res.json({success:true,features:active.filter(x=>x.type==='feature').map(x=>({id:x.id,title:x.title,body:x.body})),changelog:active.filter(x=>x.type==='changelog').map(x=>({id:x.id,title:x.title,body:x.body,version:x.version,date:x.createdAt}))});
+});
+app.get('/api/admin/announcements', requireUser, requireReportAdmin, (req,res)=>res.json({success:true,items:announcements.map(x=>({id:x.id,type:x.type,title:x.title,body:x.body,version:x.version,active:x.active!==false,createdAt:x.createdAt}))}));
+app.post('/api/admin/announcements', requireUser, requireReportAdmin, (req,res)=>{
+  const b=req.body||{}, type=String(b.type||''), title=String(b.title||'').trim().slice(0,140), body=String(b.body||'').trim().slice(0,5000), version=String(b.version||'').trim().slice(0,40);
+  if(!['feature','changelog'].includes(type)) return res.status(400).json({success:false,error:'Choose a valid announcement type.'});
+  if(!title) return res.status(400).json({success:false,error:'Add a title first.'});
+  const row={id:crypto.randomUUID(),type,title,body,version,active:true,createdAt:new Date().toISOString()}; announcements.unshift(row); announcements=announcements.slice(0,300); saveJsonFile(ANNOUNCEMENTS_FILE,announcements); res.json({success:true,item:row});
+});
+app.post('/api/admin/announcements/:id/toggle', requireUser, requireReportAdmin, (req,res)=>{
+  const row=announcements.find(x=>x.id===req.params.id); if(!row) return res.status(404).json({success:false,error:'Announcement not found.'});
+  row.active=row.active===false; saveJsonFile(ANNOUNCEMENTS_FILE,announcements); res.json({success:true,active:row.active});
+});
+app.delete('/api/admin/announcements/:id', requireUser, requireReportAdmin, (req,res)=>{
+  const before=announcements.length; announcements=announcements.filter(x=>x.id!==req.params.id); if(before===announcements.length) return res.status(404).json({success:false,error:'Announcement not found.'});
+  saveJsonFile(ANNOUNCEMENTS_FILE,announcements); res.json({success:true});
+});
+
+// Admin-managed redeem codes and user redemption.
+app.get('/api/admin/redeemcodes', requireUser, requireReportAdmin, (req, res) => {
+  res.json({ success: true, codes: redeemCodes.map(c => ({ code:c.code, type:c.type, value:c.value, usedCount:(c.usedBy||[]).length, maxUses:c.maxUses, expiresAt:c.expiresAt, permanent:!c.expiresAt })) });
+});
+app.post('/api/admin/redeemcodes/create', requireUser, requireReportAdmin, (req, res) => {
+  const b=req.body||{}, allowed=['bot_space','referral','coins','pro','verification'], type=String(b.type||'');
+  const value=Math.floor(Number(b.value)), maxUses=Math.floor(Number(b.maxUses)), days=b.expiresInDays==null?null:Math.floor(Number(b.expiresInDays));
+  if(!allowed.includes(type)) return res.status(400).json({success:false,error:'Choose a valid code type.'});
+  if(!Number.isFinite(value)||value<1||value>1000000||!Number.isFinite(maxUses)||maxUses<1||maxUses>100000) return res.status(400).json({success:false,error:'Enter a valid reward value and maximum uses.'});
+  if(days!==null&&(!Number.isFinite(days)||days<1||days>3650)) return res.status(400).json({success:false,error:'Expiry must be between 1 and 3650 days.'});
+  const custom=String(b.customCode||'').trim().toUpperCase();
+  if(custom&&!/^[A-Z0-9_-]{4,32}$/.test(custom)) return res.status(400).json({success:false,error:'Custom codes must be 4–32 letters, numbers, hyphens or underscores.'});
+  const code=custom||('KING'+crypto.randomBytes(4).toString('hex').toUpperCase());
+  if(redeemCodes.some(c=>c.code===code)) return res.status(409).json({success:false,error:'That code already exists.'});
+  const row={code,type,value,maxUses,usedBy:[],createdAt:new Date().toISOString(),expiresAt:days?new Date(Date.now()+days*86400000).toISOString():null,planKey:String(b.planKey||'premium')};
+  redeemCodes.unshift(row); saveJsonFile(REDEEM_CODES_FILE,redeemCodes); res.json({success:true,code:{code:row.code,type:row.type,value:row.value,maxUses:row.maxUses,usedCount:0,expiresAt:row.expiresAt,permanent:!row.expiresAt}});
+});
+app.delete('/api/admin/redeemcodes/:code', requireUser, requireReportAdmin, (req,res)=>{
+  const code=String(req.params.code||'').toUpperCase(), before=redeemCodes.length; redeemCodes=redeemCodes.filter(c=>c.code!==code);
+  if(redeemCodes.length===before) return res.status(404).json({success:false,error:'Code not found.'});
+  saveJsonFile(REDEEM_CODES_FILE,redeemCodes); res.json({success:true});
+});
+app.post('/api/redeem', requireUser, (req,res)=>{
+  const code=String((req.body||{}).code||'').trim().toUpperCase(); if(!code) return res.status(400).json({success:false,error:'Enter a code.'});
+  const row=redeemCodes.find(c=>c.code===code); if(!row) return res.status(404).json({success:false,error:'Invalid redeem code.'});
+  if(row.expiresAt&&Date.parse(row.expiresAt)<=Date.now()) return res.status(410).json({success:false,error:'This code has expired.'});
+  if((row.usedBy||[]).length>=Number(row.maxUses||0)) return res.status(410).json({success:false,error:'This code has reached its maximum uses.'});
+  if((row.usedBy||[]).includes(req.account.id)) return res.status(409).json({success:false,error:'You have already used this code.'});
+  const v=Number(row.value)||0;
+  if(row.type==='bot_space') req.account.botSpaces=Number(req.account.botSpaces||(isPremiumUser(req.account)?PREMIUM_SLOTS:FREE_SLOTS))+v;
+  else if(row.type==='referral') req.account.referralCredits=Number(req.account.referralCredits||0)+v;
+  else if(row.type==='coins') req.account.coins=Number(req.account.coins||0)+v;
+  else if(row.type==='pro') { const base=Math.max(Date.now(),Date.parse(req.account.premiumUntil||'')||0); req.account.premiumUntil=new Date(base+v*30*86400000).toISOString(); req.account.isPremium=true; }
+  else if(row.type==='verification') { const base=Math.max(Date.now(),Date.parse(req.account.verificationUntil||'')||0); req.account.verificationUntil=new Date(base+v*86400000).toISOString(); }
+  row.usedBy=Array.isArray(row.usedBy)?row.usedBy:[]; row.usedBy.push(req.account.id); row.lastUsedAt=new Date().toISOString();
+  saveJsonFile(REDEEM_CODES_FILE,redeemCodes); saveUsers();
+  const names={bot_space:'bot space(s)',referral:'referral credit(s)',coins:'KM coins',pro:'Premium month(s)',verification:'verified badge day(s)'};
+  res.json({success:true,message:`Code redeemed! You received ${v} ${names[row.type]||'reward(s)'}.`});
+});
+
+// Task data endpoint: return an explicit empty state instead of leaving the client spinner forever.
+const adcoinSessions = new Map();
+app.get('/api/tasks', requireUser, (req, res) => {
+  const segments = ['coin1','none','none','none','none','coin1','none','coin2'].map(id => ({ id }));
+  const today = new Date().toISOString().slice(0,10), done = req.account.lastSpinDate === today;
+  if (req.account.adcoinDate !== today) { req.account.adcoinDate=today; req.account.adcoinProgress=0; req.account.adcoinCoinsToday=0; saveUsers(); }
+  const openEntry=[...adcoinSessions.entries()].find(([,v])=>v.userId===req.account.id);
+  const adcoinOn=!!(adminControls.ads.adcoin && process.env.ADCOIN_URL);
+  res.json({ success: true, oneTime: [], spin: { canSpin: !done, respin: false, todayPrize: req.account.lastSpinPrize || '', nextSpinAt: done ? new Date(Date.now() + Math.max(1000, 86400000 - (Date.now() - Date.parse(req.account.lastSpinAt || new Date().toISOString())))).toISOString() : null, segments, needAd: false, adOpen: null }, adcoin: { on:adcoinOn, link:adcoinOn?process.env.ADCOIN_URL:'', perCoin:5, wait:20, maxCoins:2, progress:Number(req.account.adcoinProgress||0), coinsToday:Number(req.account.adcoinCoinsToday||0), done:Number(req.account.adcoinCoinsToday||0)>=2, open:openEntry?{token:openEntry[0],at:new Date(openEntry[1].at).toISOString()}:null } });
+});
+app.post('/api/adcoin/start', requireUser, (req,res)=>{
+  if(!adminControls.ads.adcoin || !process.env.ADCOIN_URL) return res.status(503).json({success:false,error:'Watch ads for coins is not configured. Enable it in Admin and set ADCOIN_URL on Render.'});
+  const today=new Date().toISOString().slice(0,10);
+  if(req.account.adcoinDate!==today){req.account.adcoinDate=today;req.account.adcoinProgress=0;req.account.adcoinCoinsToday=0;saveUsers();}
+  if(Number(req.account.adcoinCoinsToday||0)>=2) return res.json({success:false,done:true,error:'You have earned the maximum 2 ad coins today.'});
+  for(const [k,v] of adcoinSessions) if(v.userId===req.account.id) adcoinSessions.delete(k);
+  const token=crypto.randomBytes(24).toString('hex'); adcoinSessions.set(token,{userId:req.account.id,at:Date.now()});
+  res.json({success:true,token});
+});
+app.post('/api/adcoin/finish', requireUser, (req,res)=>{
+  const token=String((req.body||{}).token||''), session=adcoinSessions.get(token);
+  if(!session || session.userId!==req.account.id) return res.status(400).json({success:false,error:'Ad session expired. Open the ad again.'});
+  const waitMs=20_000, remaining=waitMs-(Date.now()-session.at);
+  if(remaining>0) return res.status(429).json({success:false,wait:true,error:'Please keep the ad open a little longer.',remainingMs:remaining});
+  adcoinSessions.delete(token);
+  const today=new Date().toISOString().slice(0,10);
+  if(req.account.adcoinDate!==today){req.account.adcoinDate=today;req.account.adcoinProgress=0;req.account.adcoinCoinsToday=0;}
+  req.account.adcoinProgress=Number(req.account.adcoinProgress||0)+1;
+  let earned=false;
+  if(req.account.adcoinProgress>=5 && Number(req.account.adcoinCoinsToday||0)<2){req.account.adcoinProgress-=5;req.account.adcoinCoinsToday=Number(req.account.adcoinCoinsToday||0)+1;req.account.coins=Number(req.account.coins||0)+1;earned=true;}
+  saveUsers();
+  res.json({success:true,earned,coins:req.account.coins,adcoin:{on:true,perCoin:5,wait:20,maxCoins:2,progress:req.account.adcoinProgress,coinsToday:req.account.adcoinCoinsToday,done:req.account.adcoinCoinsToday>=2,link:process.env.ADCOIN_URL}});
+});
+app.post('/api/tasks/visited', requireUser, (req, res) => { req.account.hasVisitedTasksPage = true; saveUsers(); res.json({ success: true }); });
+app.post('/api/tasks/social', requireUser, (req, res) => res.json({ success: false, error: 'There are no active social tasks right now.' }));
+app.post('/api/tasks/complete', requireUser, (req, res) => res.status(404).json({ success: false, error: 'This task is no longer available.' }));
+app.post('/api/spin', requireUser, (req, res) => {
+  const today = new Date().toISOString().slice(0,10);
+  if (req.account.lastSpinDate === today) return res.status(409).json({ success: false, error: 'You have already used today’s spin.' });
+  const segment = Math.max(0, Math.min(7, Math.floor(Number((req.body || {}).segment) || 0)));
+  const prize = ['coin1','none','none','none','none','coin1','none','coin2'][segment];
+  const labels = { coin1: '1 KM coin', coin2: '2 KM coins', none: 'No coins' };
+  if (prize === 'coin1') req.account.coins = Number(req.account.coins || 0) + 1;
+  if (prize === 'coin2') req.account.coins = Number(req.account.coins || 0) + 2;
+  req.account.lastSpinDate = today; req.account.lastSpinAt = new Date().toISOString(); req.account.lastSpinPrize = prize; saveUsers();
+  res.json({ success: true, prize, label: labels[prize], coins: Number(req.account.coins || 0), respin: false });
+});
+
+function supportAnswer(message, history) {
+  const raw = String(message || '').trim();
+  const q = raw.toLowerCase();
+  const has = (...terms) => terms.some(t => q.includes(t));
+  if (!raw) return 'Please type your question so I can help.';
+  if (/^(hi|hey|hello|good morning|good afternoon|good evening)\b/.test(q))
+    return 'Hello! 👑 Welcome to KING MD V4 support. I can help with pairing codes, bot deployment, passwords, connection problems, coins, Premium, reports and app errors. What is happening?';
+  if (has('pair', 'link whatsapp', 'linking', 'pairing code', 'qr code', 'qr scan'))
+    return 'To connect WhatsApp: 1) Open Deploy/Pair Bot in KING MD V4. 2) Enter your WhatsApp number with country code (Kenya: 254, without the leading 0). 3) Request the pairing code or use QR scan if that option is available. 4) On WhatsApp open Linked devices → Link a device and enter the code. Keep the bot engine online while pairing. If it fails, tell me the exact error and whether you requested a code or QR.';
+  if (has('password', 'wrong password', 'incorrect password', 'bot password'))
+    return 'For a bot password error, copy the password exactly as the bot generated it. Check for spaces before or after it, letter case, and whether the code has expired. Do not share your password publicly. If the correct password is still rejected, send the exact error text and the page where you entered it so this can be traced.';
+  if (has('deploy', 'deployment', 'host', 'hosting', 'render'))
+    return 'For deployment: confirm the bot engine service is deployed and running, then check its deployment logs for a successful start and a listening port. Next confirm the app is configured with the correct engine URL and shared bridge key. If deployment fails, share the hosting platform and the last error lines from its logs (hide all secrets and tokens).';
+  if (has('offline', 'not connected', 'disconnected', 'server down', 'server is down', 'not responding', 'connection'))
+    return 'Let’s check the connection: 1) Confirm the phone and hosting service have internet. 2) Open the bot dashboard and refresh its status. 3) Check the engine service logs for crashes or authentication errors. 4) Do not delete the WhatsApp session unless you are ready to pair again. Is the app server offline, the bot engine offline, or WhatsApp itself disconnected?';
+  if (has('full', 'capacity', 'slots', 'server is full', 'no space'))
+    return 'A “server is full” message usually means the selected engine has reached its configured bot capacity. Check the admin server list, enabled status and slot capacity, then try an enabled server with free slots. If all servers are full, an administrator needs to add capacity or enable another engine.';
+  if (has('coin', 'coins', 'balance', '9999'))
+    return 'Your KM coin balance is shown in your account area. If the balance looks wrong, sign out and back in once, then refresh. If it is still incorrect, report your username and the displayed balance—never send your password.';
+  if (has('premium', 'payment', 'mpesa', 'm-pesa', 'upgrade'))
+    return 'Open Premium from the home screen and follow the payment instructions displayed there. Keep the M-Pesa confirmation message. If payment completed but Premium did not activate, report your username, approximate payment time and transaction reference; never share your M-Pesa PIN.';
+  if (has('report', 'issue', 'error', 'failed', 'not working', 'bug'))
+    return 'I can help troubleshoot that. Please tell me: 1) which page or button you used, 2) what you expected to happen, and 3) the exact error message you saw. You can also use Report an Issue to send the details and a screenshot to the administrator.';
+  if (has('command', 'commands', 'menu', 'whatsapp bot'))
+    return 'For commands supported by your deployed bot, send `.menu` in the connected WhatsApp chat. Common commands may include `.ping`, `.menu`, `.owner` and `.sticker`, but the exact list depends on the bot engine configuration.';
+  if (has('thank', 'thanks')) return 'You’re welcome! 👑 If anything else is not working in KING MD V4, tell me what happened and I’ll help you troubleshoot it.';
+  return 'I’m KING MD V4 Assistant. I can help with WhatsApp pairing, QR scan, bot passwords, deployment, hosting, server capacity, connection problems, Premium and KM coins. I don’t want to guess about your issue—what page are you using, and what exact message or error do you see?';
+}
+
+app.post('/api/report', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const name = String(body.name || 'Anonymous').trim().slice(0, 100) || 'Anonymous';
+    const issue = String(body.issue || '').trim().slice(0, 5000);
+    const workedStatus = String(body.workedStatus || '').trim().slice(0, 1000);
+    const photo = typeof body.photo === 'string' ? body.photo : '';
+    if (!issue) return res.status(400).json({ success: false, error: 'Please describe the issue before submitting.' });
+    if (photo && (!/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(photo) || photo.length > 4_200_000))
+      return res.status(400).json({ success: false, error: 'The image must be a PNG, JPG, WEBP or GIF smaller than 3 MB.' });
+    const report = { id: crypto.randomUUID(), name, issue, workedStatus, photo: photo || null, createdAt: new Date().toISOString(), status: 'new', forwardedToTelegram: false };
+    supportReports.unshift(report);
+    supportReports = supportReports.slice(0, 500);
+    saveJsonFile(REPORTS_FILE, supportReports);
+
+    const token = process.env.TELEGRAM_BOT_TOKEN || '';
+    const chatId = process.env.TELEGRAM_CHAT_ID || '';
+    if (token && chatId) {
+      const caption = '👑 KING MD V4 — New issue report\nName: ' + name + '\n\nIssue: ' + issue + (workedStatus ? '\n\n' + workedStatus : '');
+      try {
+        let tg;
+        if (photo) {
+          const match = photo.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          const bytes = Buffer.from(match[2], 'base64');
+          const form = new FormData();
+          form.append('chat_id', chatId); form.append('caption', caption);
+          form.append('photo', new Blob([bytes], { type: match[1] }), 'report-image');
+          tg = await fetch('https://api.telegram.org/bot' + token + '/sendPhoto', { method: 'POST', body: form });
+        } else {
+          tg = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, text: caption }) });
+        }
+        const result = await tg.json().catch(() => ({}));
+        report.forwardedToTelegram = !!(tg.ok && result.ok);
+        report.telegramError = report.forwardedToTelegram ? undefined : String(result.description || 'Telegram forwarding failed').slice(0, 300);
+        saveJsonFile(REPORTS_FILE, supportReports);
+      } catch (e) {
+        report.telegramError = String(e.message || 'Telegram forwarding failed').slice(0, 300);
+        saveJsonFile(REPORTS_FILE, supportReports);
+      }
+    }
+    return res.json({ success: true, saved: true, forwarded: report.forwardedToTelegram, message: report.forwardedToTelegram ? 'Your report has been sent to Denzel.' : 'Your report has been saved. Administrator Telegram forwarding is not configured or is temporarily unavailable.' });
+  } catch (e) {
+    console.error('Report submission failed:', e);
+    return res.status(500).json({ success: false, error: 'The report could not be saved. Please try again.' });
+  }
+});
+
+function requireReportAdmin(req, res, next) {
+  if (!(req.account && (req.account.isAdmin || isOwner(req.account.email, req.account.phone))))
+    return res.status(403).json({ success: false, error: 'Admin only' });
+  next();
+}
+app.get('/api/admin/reports', requireUser, requireReportAdmin, (req, res) => {
+  res.json({ success: true, reports: supportReports.map(({ photo, ...r }) => ({ ...r, hasPhoto: !!photo })) });
+});
+app.get('/api/admin/reports/:id/photo', requireUser, requireReportAdmin, (req, res) => {
+  const report = supportReports.find(r => r.id === req.params.id);
+  if (!report) return res.status(404).json({ success: false, error: 'Report not found' });
+  if (!report.photo) return res.status(404).json({ success: false, error: 'This report has no image attachment' });
+  res.json({ success: true, photo: report.photo });
+});
+app.post('/api/admin/reports/:id/status', requireUser, requireReportAdmin, (req, res) => {
+  const report = supportReports.find(r => r.id === req.params.id);
+  if (!report) return res.status(404).json({ success: false, error: 'Report not found' });
+  const status = String((req.body || {}).status || '');
+  if (!['new', 'resolved'].includes(status)) return res.status(400).json({ success: false, error: 'Invalid report status' });
+  report.status = status;
+  report.updatedAt = new Date().toISOString();
+  saveJsonFile(REPORTS_FILE, supportReports);
+  res.json({ success: true, report: { id: report.id, status: report.status } });
+});
+
+app.post('/api/support/start', (req, res) => {
+  const sid = crypto.randomUUID();
+  supportSessions.set(sid, { createdAt: Date.now(), history: [] });
+  res.json({ success: true, sid });
+});
+app.post('/api/support/chat', (req, res) => {
+  const body = req.body || {};
+  let sid = String(body.sid || '');
+  let session = supportSessions.get(sid);
+  if (!session || Date.now() - session.createdAt > 12 * 60 * 60 * 1000) {
+    sid = crypto.randomUUID(); session = { createdAt: Date.now(), history: [] }; supportSessions.set(sid, session);
+  }
+  const message = String(body.message || '').trim().slice(0, 600);
+  if (!message) return res.status(400).json({ success: false, error: 'Please enter a message.' });
+  const reply = supportAnswer(message, session.history);
+  session.history.push({ role: 'user', content: message }, { role: 'assistant', content: reply });
+  session.history = session.history.slice(-16);
+  session.createdAt = Date.now();
+  res.json({ success: true, sid, reply, message: reply, pending: false });
+});
+app.post('/api/support/result', (req, res) => {
+  const sid = String((req.body || {}).sid || '');
+  if (!supportSessions.has(sid)) return res.status(404).json({ success: false, error: 'Support session expired. Please send your question again.' });
+  res.json({ success: true, sid, pending: false, reply: '' });
+});
 
 function slugOK(s) { return /^[a-zA-Z0-9_]{3,20}$/.test(s || ''); }
 function findUsername(s) { return users.find(u => u.username.toLowerCase() === String(s || '').toLowerCase()); }
@@ -448,7 +808,7 @@ app.post('/request-qr', async (req, res) => {
   const account = currentUser(req);
   if (account) {
     const myUnique = uniqueBots(botRecords.filter(b => b.ownerId === account.id));
-    const allowed = Math.max(3, Number(account.botSpaces || (isPremiumUser(account) ? PREMIUM_SLOTS : FREE_SLOTS)));
+    const allowed = Math.max(1, Number(account.botSpaces || (isPremiumUser(account) ? PREMIUM_SLOTS : (adminControls.defaultBotSpaces || FREE_SLOTS))));
     if (myUnique.length >= allowed) return res.status(403).json({ success: false, code: 'NO_BOT_SPACE', error: 'You have used all ' + allowed + ' bot spaces.' });
   }
   if (botSettings && botSettings.botCommands === false) return res.status(403).json({ success: false, error: 'Bot commands are turned OFF by the owner.' });
@@ -521,7 +881,7 @@ app.post('/request-pairing', async (req, res) => {
   if (account) {
     const myUnique = uniqueBots(botRecords.filter(b => b.ownerId === account.id));
     const alreadyOwned = myUnique.some(b => normalizePhone(b.number) === phoneNumber);
-    const allowed = Math.max(3, Number(account.botSpaces || (isPremiumUser(account) ? PREMIUM_SLOTS : FREE_SLOTS)));
+    const allowed = Math.max(1, Number(account.botSpaces || (isPremiumUser(account) ? PREMIUM_SLOTS : (adminControls.defaultBotSpaces || FREE_SLOTS))));
     if (!alreadyOwned && myUnique.length >= allowed) {
       return res.status(403).json({ success: false, code: 'NO_BOT_SPACE', error: 'You have used all ' + allowed + ' bot spaces.' });
     }
@@ -649,6 +1009,7 @@ app.post('/api/auth/register', async (req, res) => {
       provider: 'email', firstName, lastName, name,
       photo: '', avatar: '', cover: '', bio: '', accentColor: 'pink',
       isAdmin: owner, isVerified: owner, isPremium: owner,
+      botSpaces: owner ? PREMIUM_SLOTS : Number(adminControls.defaultBotSpaces || FREE_SLOTS),
       followers: [], following: [], likes: 0, coins: owner ? 9999 : 3,
       adminCoinGrantVersion: owner ? 1 : 0, bots: [],
       createdAt: new Date().toISOString(),
@@ -739,10 +1100,12 @@ app.get('/api/auth/:provider/start', (req, res) => {
 
 app.get('/api/auth/:provider/callback', async (req, res) => {
   const provider = String(req.params.provider || '').toLowerCase();
-  const fail = msg => res.redirect('/?authError=' + encodeURIComponent(msg));
+  let returnPath = '/';
+  const fail = msg => res.redirect(returnPath + '?authError=' + encodeURIComponent(msg));
   try {
     if (!['google', 'github'].includes(provider)) return res.status(404).send('Unsupported provider');
     const st = jwt.verify(String(req.query.state || ''), SECRET);
+    returnPath = st.returnTo === 'app' ? '/app.html' : '/';
     if (st.provider !== provider) return fail('Sign-in state mismatch.');
     if (req.query.error || !req.query.code) return fail('Sign-in was cancelled.');
     const cfg = oauth(provider);
@@ -845,6 +1208,7 @@ app.post('/api/onboarding/complete', upload.single('photo'), (req, res) => {
     provider: x.provider, providerId: x.providerId, firstName, lastName, name: firstName + ' ' + lastName,
     photo, avatar: photo, cover: '', bio: '', accentColor: req.body.accentColor || 'pink',
     isAdmin: owner, isVerified: owner, isPremium: owner,
+    botSpaces: owner ? PREMIUM_SLOTS : Number(adminControls.defaultBotSpaces || FREE_SLOTS),
     followers: [], following: [], likes: 0, coins: 3, bots: [],
     createdAt: new Date().toISOString(),
     hideBalance: false, hideFollowers: false, hideFollowing: false, hideLikes: false, apiKeys: []
@@ -1087,16 +1451,7 @@ app.delete('/api/community/message/:id', requireUser, (req, res) => {
 
 app.post('/api/community/read', (req, res) => res.json({ success: true }));
 
-app.get('/api/community/stickers', (req, res) => res.json({
-  success: true,
-  stickers: [
-    { id: 'thanks', name: 'Thank you', src: '/stickers/thanks.svg?v=1' },
-    { id: 'ok', name: 'Okay', src: '/stickers/ok.svg?v=1' },
-    { id: 'lol', name: 'LOL', src: '/stickers/lol.svg?v=1' },
-    { id: 'sorry', name: 'Sorry', src: '/stickers/sorry.svg?v=1' },
-    { id: 'congrats', name: 'Congrats', src: '/stickers/congrats.svg?v=1' }
-  ]
-}));
+app.get('/api/community/stickers', (req, res) => res.json({ success: true, stickers: publicStickers() }));
 
 app.post('/api/admin/community/pin/:id', requireUser, (req, res) => {
   const isAdmin = !!(req.account.isAdmin || isOwner(req.account.email, req.account.phone));
@@ -1640,7 +1995,122 @@ app.delete('/api/notifications/:id', requireUser, (req, res) => {
   res.json({ success: true });
 });
 
-app.get('/api/pages/status', (_req, res) => res.json({ success: true, pages: {}, turnstileSiteKey: null, maintenance: false }));
+// Admin Page Management API — all settings are persisted on the Render data disk.
+app.get('/api/pages/status', (req, res) => res.json({
+  success: true, pages: adminControls.pages, turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || null,
+  maintenance: !!adminControls.maintenanceMode, maintenanceMode: !!adminControls.maintenanceMode,
+  paymentsOff: !!adminControls.paymentsOff, defaultBotSpaces: Number(adminControls.defaultBotSpaces || 3),
+  freeLimits: adminControls.freeLimits, ads: adminControls.ads, app: adminControls.app,
+  season: adminControls.season || ''
+}));
+app.post('/api/admin/pages/toggle', requireUser, adminOnly, (req, res) => {
+  const key = String((req.body || {}).page || '');
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_ADMIN_CONTROLS.pages, key)) return res.status(400).json({ success:false, error:'Unknown page key.' });
+  adminControls.pages[key] = adminControls.pages[key] === false;
+  saveAdminControls();
+  res.json({ success:true, page:key, enabled:adminControls.pages[key] });
+});
+app.post('/api/admin/maintenance/toggle', requireUser, adminOnly, (req, res) => {
+  adminControls.maintenanceMode = !adminControls.maintenanceMode; saveAdminControls();
+  res.json({ success:true, maintenanceMode:adminControls.maintenanceMode });
+});
+app.post('/api/admin/payments/toggle', requireUser, adminOnly, (req, res) => {
+  adminControls.paymentsOff = !adminControls.paymentsOff; saveAdminControls();
+  res.json({ success:true, paymentsOff:adminControls.paymentsOff });
+});
+app.post('/api/admin/settings/default-bot-spaces', requireUser, adminOnly, (req, res) => {
+  const b=req.body||{}, value=Math.floor(Number(b.value));
+  if (!Number.isInteger(value) || value<1 || value>50) return res.status(400).json({success:false,error:'Choose between 1 and 50 bot spaces.'});
+  adminControls.defaultBotSpaces=value; let appliedToExisting=0;
+  if (b.applyToExisting) {
+    for (const u of users) if (!isPremiumUser(u) && !isOwner(u.email,u.phone) && Number(u.botSpaces||0)<value) { u.botSpaces=value; appliedToExisting++; }
+    saveUsers();
+  }
+  saveAdminControls(); res.json({success:true,value,appliedToExisting});
+});
+app.get('/api/admin/free-limits', requireUser, adminOnly, (req,res)=>res.json({success:true,...adminControls.freeLimits}));
+app.post('/api/admin/free-limits', requireUser, adminOnly, (req,res)=>{
+  const b=req.body||{}, react=Number(b.react), vote=Number(b.vote);
+  if(!Number.isInteger(react)||!Number.isInteger(vote)||react<0||vote<0||react>50||vote>50) return res.status(400).json({success:false,error:'Limits must be whole numbers from 0 to 50.'});
+  adminControls.freeLimits={...adminControls.freeLimits,react,vote}; saveAdminControls(); res.json({success:true,react,vote,max:50});
+});
+app.post('/api/admin/app-config', requireUser, adminOnly, (req,res)=>{
+  const b=req.body||{};
+  if(typeof b.disabled==='boolean') adminControls.app.disabled=b.disabled;
+  if(typeof b.useSite==='boolean') adminControls.app.useSite=b.useSite;
+  saveAdminControls(); res.json({success:true,app:adminControls.app});
+});
+app.post('/api/admin/ads/:kind/toggle', requireUser, adminOnly, (req,res)=>{
+  const kind=String(req.params.kind||'');
+  if(!Object.prototype.hasOwnProperty.call(adminControls.ads,kind)) return res.status(400).json({success:false,error:'Unknown ad type.'});
+  adminControls.ads[kind]=!adminControls.ads[kind]; saveAdminControls(); res.json({success:true,ads:adminControls.ads});
+});
+app.post('/api/admin/season', requireUser, adminOnly, (req,res)=>{
+  const season=String((req.body||{}).season||'');
+  const allowed=['','christmas','newyear','halloween','easter','valentine','eid','independence'];
+  if(!allowed.includes(season)) return res.status(400).json({success:false,error:'Unknown seasonal theme.'});
+  adminControls.season=season; saveAdminControls(); res.json({success:true,season});
+});
+app.get('/api/admin/stickers', requireUser, adminOnly, (req,res)=>res.json({success:true,stickers:adminControls.stickers.map(x=>({...x,src:x.src||x.image}))}));
+app.post('/api/admin/stickers', requireUser, adminOnly, (req,res)=>{
+  const b=req.body||{}, name=String(b.name||'').trim().slice(0,30), image=String(b.image||'');
+  if(!name) return res.status(400).json({success:false,error:'Enter a sticker name.'});
+  if(!/^data:image\/(?:png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length>2800000) return res.status(400).json({success:false,error:'Choose a supported image smaller than 2 MB.'});
+  const id='custom-'+crypto.randomUUID(); const row={id,name,src:image,premium:!!b.premium,builtin:false,hidden:false,createdAt:new Date().toISOString()};
+  adminControls.stickers.push(row); saveAdminControls(); res.json({success:true,sticker:row});
+});
+app.patch('/api/admin/stickers/:id', requireUser, adminOnly, (req,res)=>{
+  const row=adminControls.stickers.find(x=>x.id===req.params.id); if(!row) return res.status(404).json({success:false,error:'Sticker not found.'});
+  const b=req.body||{}; if(typeof b.premium==='boolean') row.premium=b.premium;
+  if(typeof b.hidden==='boolean') row.hidden=b.hidden; saveAdminControls(); res.json({success:true,sticker:row});
+});
+app.delete('/api/admin/stickers/:id', requireUser, adminOnly, (req,res)=>{
+  const row=adminControls.stickers.find(x=>x.id===req.params.id); if(!row) return res.status(404).json({success:false,error:'Sticker not found.'});
+  if(row.builtin) row.hidden=true; else adminControls.stickers=adminControls.stickers.filter(x=>x.id!==row.id);
+  saveAdminControls(); res.json({success:true});
+});
+app.get('/api/admin/ai-test', requireUser, adminOnly, async (req,res)=>{
+  const key=process.env.GROQ_API_KEY;
+  if(!key) return res.status(503).json({success:false,error:'GROQ_API_KEY is not configured on the server.',results:[]});
+  const models=(process.env.GROQ_MODELS||'llama-3.3-70b-versatile,llama-3.1-8b-instant').split(',').map(x=>x.trim()).filter(Boolean).slice(0,10);
+  const results=await Promise.all(models.map(async model=>{
+    const started=Date.now();
+    try {
+      const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,messages:[{role:'user',content:'Reply with OK only.'}],max_tokens:8}),signal:AbortSignal.timeout(20000)});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok) return {model,ok:false,ms:Date.now()-started,error:String(d.error?.message||'Groq returned HTTP '+r.status).slice(0,250)};
+      return {model,ok:true,ms:Date.now()-started,text:String(d.choices?.[0]?.message?.content||'OK').slice(0,120)};
+    } catch(e) { return {model,ok:false,ms:Date.now()-started,error:String(e.message||'Request failed').slice(0,200)}; }
+  }));
+  res.json({success:true,results,recent:[]});
+});
+// Fleet-wide auto-follow requires an explicitly configured engine endpoint and owner confirmation.
+app.get('/api/admin/follow', requireUser, adminOnly, (req,res)=>res.json({success:true,enabled:!!process.env.AUTO_FOLLOW_API_URL,jobs:adminControls.followJobs,maxBots:Math.max(1,botRecords.length)}));
+app.post('/api/admin/follow/check-dob', requireUser, adminOnly, (req,res)=>{
+  const dob=(req.body||{}).dob||{}, expected=String(process.env.ADMIN_DOB||'');
+  const supplied=[dob.y,dob.m,dob.d].map(x=>String(x||'').padStart(2,'0'));
+  const expectedParts=expected.split('-');
+  if(!expected || expectedParts.length!==3) return res.status(503).json({success:false,error:'Auto Follow security is not configured. Set ADMIN_DOB and ADMIN_PIN on Render first.'});
+  if(supplied.join('-')!==expectedParts.join('-')) return res.status(403).json({success:false,error:'Date of birth does not match the owner security setting.'});
+  res.json({success:true});
+});
+app.post('/api/admin/follow', requireUser, adminOnly, async (req,res)=>{
+  const b=req.body||{};
+  if(!process.env.AUTO_FOLLOW_API_URL) return res.status(503).json({success:false,error:'Auto Follow engine is not configured. Add AUTO_FOLLOW_API_URL on Render after deploying an engine endpoint that supports fleet follow jobs.'});
+  if(!process.env.ADMIN_PIN || String(b.pin||'')!==String(process.env.ADMIN_PIN)) return res.status(403).json({success:false,error:'Owner PIN is incorrect or not configured.'});
+  try {
+    const r=await fetch(process.env.AUTO_FOLLOW_API_URL,{method:'POST',headers:{'Content-Type':'application/json',...(process.env.AUTO_FOLLOW_API_KEY?{Authorization:'Bearer '+process.env.AUTO_FOLLOW_API_KEY}:{})},body:JSON.stringify({jid:b.jid,mode:b.mode,weeks:b.weeks,forever:!!b.forever,amount:b.amount,max:!!b.max}),signal:AbortSignal.timeout(20000)});
+    const d=await r.json().catch(()=>({})); if(!r.ok||d.success===false) return res.status(r.status||502).json({success:false,error:d.error||'Auto Follow engine rejected the request.'});
+    const job={id:crypto.randomUUID(),jid:String(b.jid||''),count:Number(d.bots||d.count||0),done:Number(d.done||0),until:d.until||new Date(Date.now()+((Number(b.weeks)||1)*7*86400000)).toISOString(),createdAt:new Date().toISOString(),status:'sent'};
+    adminControls.followJobs.unshift(job); adminControls.followJobs=adminControls.followJobs.slice(0,100); saveAdminControls();
+    res.json({success:true,bots:job.count,servers:Number(d.servers||0),kept:b.mode==='keep',forever:!!b.forever,weeks:Number(b.weeks||0)});
+  } catch(e){res.status(502).json({success:false,error:e.message||'Auto Follow engine unavailable.'});}
+});
+app.delete('/api/admin/follow/:id', requireUser, adminOnly, async (req,res)=>{
+  const b=req.body||{}; if(!process.env.AUTO_FOLLOW_API_URL) return res.status(503).json({success:false,error:'Auto Follow engine is not configured.'});
+  if(!process.env.ADMIN_PIN || String(b.pin||'')!==String(process.env.ADMIN_PIN)) return res.status(403).json({success:false,error:'Owner PIN is incorrect or not configured.'});
+  try { const u=process.env.AUTO_FOLLOW_API_URL.replace(/\/$/,'')+'/'+encodeURIComponent(req.params.id); const r=await fetch(u,{method:'DELETE',headers:{'Content-Type':'application/json',...(process.env.AUTO_FOLLOW_API_KEY?{Authorization:'Bearer '+process.env.AUTO_FOLLOW_API_KEY}:{})},body:JSON.stringify({id:req.params.id}),signal:AbortSignal.timeout(15000)}); const d=await r.json().catch(()=>({})); if(!r.ok||d.success===false) throw new Error(d.error||'Engine rejected request'); adminControls.followJobs=adminControls.followJobs.filter(x=>x.id!==req.params.id); saveAdminControls(); res.json({success:true}); } catch(e){res.status(502).json({success:false,error:e.message||'Could not stop follow job.'});}
+});
 
 app.post('/api/channel-react/premium-link', requireUser, (req, res) => {
   const number = normalizePhone(req.body && req.body.number);
@@ -1721,13 +2191,14 @@ app.get('/api/premium/overview', requireUser, (req, res) => {
 });
 
 app.get('/api/premium/pay-info', requireUser, (req, res) => {
-  res.json({ success: true, number: req.account.phone || '', premiumUntil: req.account.premiumUntil || req.account.proPlanUntil || null, paymentsOff: false, maxMonths: 2, options: WORLD_COUNTRIES });
+  res.json({ success: true, number: req.account.phone || '', premiumUntil: req.account.premiumUntil || req.account.proPlanUntil || null, paymentsOff: !!adminControls.paymentsOff, maxMonths: 2, options: WORLD_COUNTRIES });
 });
 
 app.get('/api/pay/countries', (req, res) => { res.json({ success: true, countries: WORLD_COUNTRIES }); });
 app.get('/api/pay/packs', (req, res) => { res.json({ success: true, packs: COIN_PACKS }); });
 
 app.post('/api/premium/pay/initiate', requireUser, (req, res) => {
+  if (adminControls.paymentsOff) return res.status(503).json({success:false,paymentsOff:true,error:'Payments are temporarily disabled by the administrator.'});
   const { country, months, number } = req.body || {};
   if (country && country !== 'KE') return res.json({ success: false, error: 'Only Kenya M-Pesa is live. Others coming soon.', comingSoon: true });
   let clean = normalizePhone(number || req.account.phone || '');
@@ -1746,6 +2217,7 @@ app.post('/api/premium/pay/initiate', requireUser, (req, res) => {
 });
 
 app.post('/api/mpesa/stk', requireUser, (req, res) => {
+  if (adminControls.paymentsOff) return res.status(503).json({success:false,paymentsOff:true,error:'Payments are temporarily disabled by the administrator.'});
   const { phone, amount, coins } = req.body || {};
   let clean = normalizePhone(phone || req.account.phone || '');
   if (!/^254\d{9}$/.test(clean)) return res.json({ success: false, error: 'Wrong number! Use 254726476468' });
@@ -1874,6 +2346,8 @@ async function handleChannelReact(req, res) {
     if (!emojis.length) emojis = ['❤️'];
     const count = Math.min(1000, Math.max(1, Number(b.amount || b.count || 1000)));
     const isPremium = isPremiumUser(req.account);
+    const daily = dailyActionAllowed(req.account, 'react');
+    if (!daily.ok) return res.status(429).json({ success:false, error: daily.limit === 0 ? 'Free Channel Reacts are disabled. Premium is required.' : `You have used your ${daily.limit} free Channel Reacts for today.` });
     const coinCost = isPremium ? 0 : 1;
     if (coinCost && Number(req.account.coins || 0) < coinCost) {
       return res.json({ success: false, error: 'Not enough EH coins. You need 1 EH coin.' });
@@ -1888,6 +2362,7 @@ async function handleChannelReact(req, res) {
       return res.json({ success: false, error: engineResult.message || engineResult.error || 'No connected bot could send a channel reaction.' });
     }
 
+    if (!isPremium) recordDailyAction(req.account, 'react');
     if (coinCost) {
       req.account.coins = Number(req.account.coins || 0) - coinCost;
       saveUsers();
@@ -1975,14 +2450,16 @@ app.post('/api/poll-vote/send', requireUser, async (req, res) => {
     const b = req.body || {};
     const link = parseChannelLink(b.link || b.pollLink || b.url || '');
     if (!link) return res.json({ success: false, error: 'Put valid Poll Link.' });
-    if (!isPremiumUser(req.account)) {
+    const isPremium = isPremiumUser(req.account);
+    const daily = dailyActionAllowed(req.account, 'vote');
+    if (!daily.ok) return res.status(429).json({ success:false, error: daily.limit === 0 ? 'Free Poll Voting is disabled. Premium is required.' : `You have used your ${daily.limit} free poll votes for today.` });
+    if (!isPremium) {
       if (Number(req.account.coins || 0) < 1) return res.json({ success: false, error: 'Need 1 EH coin.' });
-      req.account.coins -= 1;
-      saveUsers();
     }
     try {
       await engineFetch('/api/poll-vote', { method: 'POST', body: JSON.stringify({ link, option: b.option || b.choice || 0, count: Number(b.count || 100) }) });
-    } catch (_) {}
+    } catch (e) { return res.status(502).json({success:false,error:e.message||'The bot engine could not queue this poll vote.'}); }
+    if (!isPremium) { recordDailyAction(req.account, 'vote'); req.account.coins -= 1; saveUsers(); }
     return res.json({ success: true, message: 'Vote queued! ✅', coinsLeft: Number(req.account.coins || 0) });
   } catch (_) {
     return res.json({ success: false, error: 'Network error' });
