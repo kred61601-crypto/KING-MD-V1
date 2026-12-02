@@ -469,7 +469,7 @@ app.post('/api/admin/private-support/:userId', requireUser, requireReportAdmin, 
 // Announcements power the home ticker, What's New admin panel and Change Log.
 app.get('/api/announcements', (req,res)=>{
   const active=announcements.filter(x=>x.active!==false);
-  res.json({success:true,features:active.filter(x=>x.type==='feature').map(x=>({id:x.id,title:x.title,body:x.body})),changelog:active.filter(x=>x.type==='changelog').map(x=>({id:x.id,title:x.title,body:x.body,version:x.version,date:x.createdAt}))});
+  res.json({success:true,items:active.map(x=>({id:x.id,type:x.type,title:x.title,body:x.body,version:x.version,date:x.createdAt})),features:active.filter(x=>x.type==='feature').map(x=>({id:x.id,title:x.title,body:x.body})),changelog:active.filter(x=>x.type==='changelog').map(x=>({id:x.id,title:x.title,body:x.body,version:x.version,date:x.createdAt}))});
 });
 app.get('/api/admin/announcements', requireUser, requireReportAdmin, (req,res)=>res.json({success:true,items:announcements.map(x=>({id:x.id,type:x.type,title:x.title,body:x.body,version:x.version,active:x.active!==false,createdAt:x.createdAt}))}));
 app.post('/api/admin/announcements', requireUser, requireReportAdmin, (req,res)=>{
@@ -529,13 +529,28 @@ app.post('/api/redeem', requireUser, (req,res)=>{
 
 // Task data endpoint: return an explicit empty state instead of leaving the client spinner forever.
 const adcoinSessions = new Map();
+const SOCIAL_TASK_LINKS = [
+  { id: 'whatsapp', title: 'WhatsApp Channel', url: 'https://whatsapp.com/channel/0029Vb9AwScF6sn47ClubG1Z', active: true },
+  { id: 'tiktok', title: 'TikTok', url: 'https://www.tiktok.com/@denzel2572', active: true },
+  { id: 'youtube', title: 'YouTube', url: '', active: false }
+];
 app.get('/api/tasks', requireUser, (req, res) => {
   const segments = ['coin1','none','none','none','none','coin1','none','coin2'].map(id => ({ id }));
   const today = new Date().toISOString().slice(0,10), done = req.account.lastSpinDate === today;
   if (req.account.adcoinDate !== today) { req.account.adcoinDate=today; req.account.adcoinProgress=0; req.account.adcoinCoinsToday=0; saveUsers(); }
+  const opened = Array.isArray(req.account.socialTaskOpened) ? req.account.socialTaskOpened : [];
+  const claimed = !!req.account.socialTaskClaimed;
+  const activeSocials = SOCIAL_TASK_LINKS.filter(x => x.active);
+  const progress = activeSocials.filter(x => opened.includes(x.id)).length;
+  const oneTime = claimed ? [] : [{
+    id: 'follow-socials', type: 'socials', title: 'Follow KING MD on our channels',
+    progress, target: activeSocials.length, reward: 1, completed: false,
+    eligible: progress >= activeSocials.length,
+    links: SOCIAL_TASK_LINKS.map(x => ({ id:x.id, title:x.title, url:x.url, opened:opened.includes(x.id), active:x.active }))
+  }];
   const openEntry=[...adcoinSessions.entries()].find(([,v])=>v.userId===req.account.id);
   const adcoinOn=!!(adminControls.ads.adcoin && process.env.ADCOIN_URL);
-  res.json({ success: true, oneTime: [], spin: { canSpin: !done, respin: false, todayPrize: req.account.lastSpinPrize || '', nextSpinAt: done ? new Date(Date.now() + Math.max(1000, 86400000 - (Date.now() - Date.parse(req.account.lastSpinAt || new Date().toISOString())))).toISOString() : null, segments, needAd: false, adOpen: null }, adcoin: { on:adcoinOn, link:adcoinOn?process.env.ADCOIN_URL:'', perCoin:5, wait:20, maxCoins:2, progress:Number(req.account.adcoinProgress||0), coinsToday:Number(req.account.adcoinCoinsToday||0), done:Number(req.account.adcoinCoinsToday||0)>=2, open:openEntry?{token:openEntry[0],at:new Date(openEntry[1].at).toISOString()}:null } });
+  res.json({ success: true, oneTime, spin: { canSpin: !done, respin: false, todayPrize: req.account.lastSpinPrize || '', nextSpinAt: done ? new Date(Date.now() + Math.max(1000, 86400000 - (Date.now() - Date.parse(req.account.lastSpinAt || new Date().toISOString())))).toISOString() : null, segments, needAd: false, adOpen: null }, adcoin: { on:adcoinOn, link:adcoinOn?process.env.ADCOIN_URL:'', perCoin:5, wait:20, maxCoins:2, progress:Number(req.account.adcoinProgress||0), coinsToday:Number(req.account.adcoinCoinsToday||0), done:Number(req.account.adcoinCoinsToday||0)>=2, open:openEntry?{token:openEntry[0],at:new Date(openEntry[1].at).toISOString()}:null } });
 });
 app.post('/api/adcoin/start', requireUser, (req,res)=>{
   if(!adminControls.ads.adcoin || !process.env.ADCOIN_URL) return res.status(503).json({success:false,error:'Watch ads for coins is not configured. Enable it in Admin and set ADCOIN_URL on Render.'});
@@ -561,8 +576,25 @@ app.post('/api/adcoin/finish', requireUser, (req,res)=>{
   res.json({success:true,earned,coins:req.account.coins,adcoin:{on:true,perCoin:5,wait:20,maxCoins:2,progress:req.account.adcoinProgress,coinsToday:req.account.adcoinCoinsToday,done:req.account.adcoinCoinsToday>=2,link:process.env.ADCOIN_URL}});
 });
 app.post('/api/tasks/visited', requireUser, (req, res) => { req.account.hasVisitedTasksPage = true; saveUsers(); res.json({ success: true }); });
-app.post('/api/tasks/social', requireUser, (req, res) => res.json({ success: false, error: 'There are no active social tasks right now.' }));
-app.post('/api/tasks/complete', requireUser, (req, res) => res.status(404).json({ success: false, error: 'This task is no longer available.' }));
+app.post('/api/tasks/social', requireUser, (req, res) => {
+  const id = String((req.body || {}).id || '');
+  const task = SOCIAL_TASK_LINKS.find(x => x.id === id);
+  if (!task || !task.active) return res.status(400).json({ success:false, error:'This channel is coming soon.' });
+  if (!Array.isArray(req.account.socialTaskOpened)) req.account.socialTaskOpened = [];
+  if (!req.account.socialTaskOpened.includes(id)) req.account.socialTaskOpened.push(id);
+  saveUsers();
+  res.json({ success:true, opened:req.account.socialTaskOpened });
+});
+app.post('/api/tasks/complete', requireUser, (req, res) => {
+  if (String((req.body || {}).taskId || '') !== 'follow-socials') return res.status(404).json({ success:false, error:'This task is no longer available.' });
+  if (req.account.socialTaskClaimed) return res.json({ success:false, error:'You already claimed this reward.' });
+  const opened = Array.isArray(req.account.socialTaskOpened) ? req.account.socialTaskOpened : [];
+  if (!SOCIAL_TASK_LINKS.filter(x => x.active).every(x => opened.includes(x.id))) return res.status(400).json({ success:false, error:'Open both active social channels first.' });
+  req.account.socialTaskClaimed = true;
+  req.account.coins = Number(req.account.coins || 0) + 1;
+  saveUsers();
+  res.json({ success:true, reward:1, coins:req.account.coins });
+});
 app.post('/api/spin', requireUser, (req, res) => {
   const today = new Date().toISOString().slice(0,10);
   if (req.account.lastSpinDate === today) return res.status(409).json({ success: false, error: 'You have already used today’s spin.' });
