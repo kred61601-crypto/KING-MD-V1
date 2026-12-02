@@ -2655,7 +2655,7 @@ if (!Array.isArray(v12Data.posts)) v12Data.posts = [];
 if (!v12Data.aiChats || typeof v12Data.aiChats !== 'object') v12Data.aiChats = {};
 if (!v12Data.adminChats || typeof v12Data.adminChats !== 'object') v12Data.adminChats = {};
 function saveV12() { saveJsonFile(V12_FILE, v12Data); }
-function v12User(u) { return { id:u.id, username:u.username || u.name || 'User', name:u.name || u.username || 'User', avatar:u.avatar || u.photo || '', isAdmin:isAdminAccount(u), isVerified:!!(u.isVerified || isAdminAccount(u)) }; }
+function v12User(u) { return { id:u.id, username:u.username || u.name || 'User', name:u.name || u.username || 'User', avatar:u.avatar || u.photo || '', isAdmin:isAdminAccount(u), isVerified:!!(u.isVerified || isAdminAccount(u)), isPremium:!!(u.isPremium || u.proPlan) }; }
 function v12PostView(p, me) {
   const likes = Array.isArray(p.likes) ? p.likes : [], reposts = Array.isArray(p.reposts) ? p.reposts : [];
   const comments = Array.isArray(p.comments) ? p.comments : [];
