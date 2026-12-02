@@ -159,8 +159,8 @@ body[data-season] .logo::before,body[data-season] .sf-logo::before{content:'';po
 body[data-season] .brand-logo{position:relative;overflow:visible}
 body[data-season] .brand-logo img{border-radius:50%}
 body[data-season] .brand-logo::before{content:'';position:absolute;left:-9px;top:-27px;width:66px;height:54px;background:var(--sx-hat,none) center/contain no-repeat;transform:rotate(-12deg);pointer-events:none;z-index:2}
-body[data-season=independence] .logo img,body[data-season=independence] .sf-logo img{box-shadow:0 0 0 2px #fff,0 0 0 4px #16a34a}
-body[data-season=independence] .brand-logo{box-shadow:0 0 0 3px #fff,0 0 0 6px #16a34a}
+body[data-season=independence] .logo img,body[data-season=independence] .sf-logo img{box-shadow:0 0 0 2px #111827,0 0 0 4px #fff,0 0 0 6px #dc2626,0 0 0 8px #16a34a}
+body[data-season=independence] .brand-logo{box-shadow:0 0 0 2px #111827,0 0 0 4px #fff,0 0 0 6px #dc2626,0 0 0 8px #16a34a}
 body[data-season=christmas][data-accent=pink]{--p:#dc2626;--pd:#b91c1c;--pl:#f87171;--p-rgb:220,38,38;--s:#22c55e;--ac:#dc2626}
 body[data-season=newyear][data-accent=pink]{--p:#f59e0b;--pd:#d97706;--pl:#fbbf24;--p-rgb:245,158,11;--s:#a78bfa;--ac:#f59e0b}
 body[data-season=halloween][data-accent=pink]{--p:#f97316;--pd:#ea580c;--pl:#fb923c;--p-rgb:249,115,22;--s:#8b5cf6;--ac:#f97316}
@@ -5850,10 +5850,10 @@ const A = {
         fx: [{ kind: 'twinkle', glyphs: ['✦', '★', '✧', '☾'], n: [12, 24], sz: [11, 22], dur: [3.5, 7], color: '#fde68a', glow: 'rgba(251,191,36,.9)' }],
         hat: this._svg('<path d="M42 5A23 23 0 1 0 42 49 18 18 0 1 1 42 5Z" fill="#fbbf24"/><path d="M47 16L48.9 21 54 22.2 49.9 25.4 51.2 30.6 47 27.6 42.8 30.6 44.1 25.4 40 22.2 45.1 21Z" fill="#fde68a"/>'),
         edge: this._bunting(['#10b981', '#fbbf24', '#ffffff']) }),
-      independence: S('Independence Day', '🇰🇪', 'Green & white confetti, flag-colour flags on the header, a green-white ring around the logo', '🇰🇪 Happy Independence Day! God bless Kenya.', { hex: '#16a34a',
-        fx: [{ kind: 'fall', colors: ['#16a34a', '#ffffff', '#16a34a', '#4ade80'], n: [16, 30], dur: [8, 15] }],
-        hat: this._svg('<rect x="9" y="4" width="3" height="46" rx="1.5" fill="#d1d5db"/><rect x="12" y="6" width="10" height="20" fill="#16a34a"/><rect x="22" y="6" width="10" height="20" fill="#fff"/><rect x="32" y="6" width="10" height="20" fill="#16a34a"/>'),
-        edge: this._bunting(['#16a34a', '#ffffff', '#16a34a']) })
+      independence: S('Independence Day', '🇰🇪', 'Kenya flag-colour confetti (black, white, red and green), Kenyan flags across the header, and a black-white-red-green ring around the logo', '🇰🇪 Happy Independence Day! God bless Kenya.', { hex: '#16a34a',
+        fx: [{ kind: 'fall', colors: ['#111827', '#ffffff', '#dc2626', '#ffffff', '#16a34a'], n: [16, 30], dur: [8, 15] }],
+        hat: this._svg('<rect x="9" y="4" width="3" height="46" rx="1.5" fill="#d1d5db"/><rect x="12" y="6" width="30" height="4" fill="#111827"/><rect x="12" y="10" width="30" height="2" fill="#fff"/><rect x="12" y="12" width="30" height="8" fill="#dc2626"/><rect x="12" y="20" width="30" height="2" fill="#fff"/><rect x="12" y="22" width="30" height="4" fill="#16a34a"/><path d="M27 8 Q22 15 27 24 Q32 15 27 8Z" fill="#fff" stroke="#111827" stroke-width=".8"/><path d="M27 10 Q24 16 27 22 Q30 16 27 10Z" fill="#dc2626"/>'),
+        edge: this._bunting(['#111827', '#ffffff', '#dc2626', '#ffffff', '#16a34a']) })
     };
   },
   _applySeason(id, opts) {
@@ -7495,7 +7495,7 @@ const A = {
     if ((document.getElementById('customCoinAmt').value || '').trim()) this.selectCustomPkg();
   },
   // the same sum the server does, so the price shown is the price charged
-  _coinPrice(basePrice, opt) { return Math.ceil(basePrice * opt.month / opt.base); },
+  _coinPrice(basePrice, opt) { return opt.currency === 'NGN' ? basePrice : Math.ceil(basePrice * opt.month / opt.base); },
 
   selectPkg(i) {
     document.querySelectorAll('.pkg-card').forEach(c => c.classList.remove('sel'));

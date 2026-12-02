@@ -2327,6 +2327,7 @@ const WORLD_COUNTRIES = [
   { id: 'KE', country: 'Kenya', flag: '🇰🇪', symbol: 'KSh ', month: 150, live: true, methods: ['mobile_money'] },
   { id: 'US', country: 'United States', flag: '🇺🇸', symbol: '$', month: 2, live: false, methods: ['card'] },
   { id: 'GB', country: 'United Kingdom', flag: '🇬🇧', symbol: '£', month: 2, live: false, methods: ['card'] },
+  { id: 'NG', country: 'Nigeria', flag: '🇳🇬', symbol: '₦', month: 3000, live: false, methods: ['card'] }, // Nigeria Pay — Coming Soon
   { id: 'IN', country: 'India', flag: '🇮🇳', symbol: '₹', month: 150, live: false, methods: ['card'] },
   { id: 'ZA', country: 'South Africa', flag: '🇿🇦', symbol: 'R', month: 50, live: false, methods: ['card'] },
   { id: 'GH', country: 'Ghana', flag: '🇬🇭', symbol: 'GH₵', month: 25, live: false, methods: ['card'] },
