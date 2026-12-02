@@ -13699,6 +13699,7 @@ function supToggleFull() {
 }
 function openSupportChat() {
     const modal = document.getElementById('supportChatModal');
+    if (!modal) { console.error('KING MD AI assistant modal is missing from the page.'); return; }
     modal.classList.add('show');
     document.documentElement.classList.add('sup-open');
     _supFit();
@@ -14286,8 +14287,23 @@ async function sendAdmin(){const i=$('k12AdminText'),file=$('k12AdminPhoto')?.fi
 async function showAdminInbox(){page='admininbox';open('Admin inbox','Private messages from users');content.innerHTML='<div class="k12-empty">Loading inbox…</div>';try{const d=await api('/api/v12/admin/inbox');content.innerHTML=d.threads.length?d.threads.map(t=>`<button class="k12-card k12-row" style="width:100%;text-align:left;color:white;cursor:pointer" data-thread="${t.user.id}"><img class="k12-avatar" src="${esc(avatar(t.user))}"><span style="flex:1"><b>${esc(t.user.name)}</b><br><small class="k12-muted">${esc(t.lastMessage)} · ${time(t.updatedAt)}</small></span></button>`).join(''):'<div class="k12-empty">No user messages yet.</div>';content.querySelectorAll('[data-thread]').forEach(b=>b.onclick=()=>openAdminThread(b.dataset.thread))}catch(e){content.innerHTML='<div class="k12-empty">'+esc(e.message)+'</div>'}}
 async function openAdminThread(userId){page='adminthread';currentAdmin={id:userId};open('User conversation','Reply to user');try{const d=await api('/api/v12/admin/inbox/'+userId);content.innerHTML='<div id="k12AdminHistory">'+d.messages.map(m=>`<div class="k12-chatbubble ${m.from===me()?.id?'mine':''}">${esc(m.text||'')}${m.photo?`<img class="k12-photo" style="display:block;max-height:260px" src="${m.photo}" alt="Chat attachment">`:''}<div class="k12-muted">${time(m.createdAt)}</div></div>`).join('')+'</div>';const bar=document.createElement('div');bar.className='k12-inputrow k12-chat-compose';bar.innerHTML='<label class="k12-photo-pick"><i class="fa-regular fa-image"></i><input id="k12AdminPhoto" type="file" accept="image/*" hidden></label><input id="k12AdminText" placeholder="Reply to user..."><button class="k12-send" id="k12AdminSend">Send</button>';content.insertAdjacentHTML('afterbegin','<div class="k12-muted" style="text-align:center;padding:12px">Private support chat · messages are deleted after 24 hours.</div>');content.appendChild(bar);$('k12AdminSend').onclick=async()=>{const message=$('k12AdminText').value.trim(),file=$('k12AdminPhoto').files[0];if(!message&&!file)return;try{let photo='';if(file){if(file.size>2*1024*1024)throw new Error('Choose an image smaller than 2 MB.');photo=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||''));r.onerror=reject;r.readAsDataURL(file)})}await api('/api/v12/admin/inbox/'+userId,{method:'POST',body:JSON.stringify({message,photo})});openAdminThread(userId)}catch(e){alert(e.message)}};$('k12AdminText').onkeydown=e=>{if(e.key==='Enter')$('k12AdminSend').click()}}catch(e){content.innerHTML='<div class="k12-empty">'+esc(e.message)+'</div>'}}
 
-$('kmAnnExit').onclick=exitAnnouncements;$('k12SupportFab').onclick=()=>{const opened=menu.classList.toggle('open');$('k12SupportFab').setAttribute('aria-expanded',opened?'true':'false')};$('k12AskAI').onclick=()=>{menu.classList.remove('open');$('k12SupportFab').setAttribute('aria-expanded','false');if(typeof openSupportChat==='function')openSupportChat()};$('k12Contact').onclick=()=>{menu.classList.remove('open');$('k12SupportFab').setAttribute('aria-expanded','false');showAdmins()};document.addEventListener('click',e=>{if(!e.target.closest('.support-widget-wrap')){menu.classList.remove('open');$('k12SupportFab').setAttribute('aria-expanded','false')}});$('k12AnnFab').onclick=showAnnouncements;$('k12Close').onclick=close;$('k12Refresh').onclick=()=>page==='announcements'?showAnnouncements():page==='ai'?showAI():page==='admins'?showAdmins():page==='adminchat'?openAdminChat(currentAdmin):page==='admininbox'?showAdminInbox():page==='adminthread'?openAdminThread(currentAdmin.id):page==='post'?openPost(currentPost):null;
-$('k12Bell').onclick=()=>alert('You are viewing official KING MD announcements.');layer.addEventListener('click',e=>{if(e.target===layer)close()});/* The support-widget-wrap outside-click handler above owns popup dismissal. */
+// Bind static controls only after confirming they exist. The Exit button is
+// created dynamically by renderAnnouncements(), so it must use delegation.
+const supportFab=$('k12SupportFab'), askAI=$('k12AskAI'), contactAdmins=$('k12Contact');
+if(supportFab) supportFab.onclick=()=>{const opened=menu.classList.toggle('open');supportFab.setAttribute('aria-expanded',opened?'true':'false')};
+if(askAI) askAI.onclick=()=>{menu.classList.remove('open');supportFab&&supportFab.setAttribute('aria-expanded','false');if(typeof openSupportChat==='function')openSupportChat();else console.error('KING MD AI assistant is unavailable: openSupportChat was not loaded.')};
+if(contactAdmins) contactAdmins.onclick=()=>{menu.classList.remove('open');supportFab&&supportFab.setAttribute('aria-expanded','false');showAdmins()};
+document.addEventListener('click',e=>{
+  const exit=e.target.closest&&e.target.closest('#kmAnnExit');
+  if(exit){e.preventDefault();exitAnnouncements();return}
+  if(!e.target.closest('.support-widget-wrap')){menu.classList.remove('open');supportFab&&supportFab.setAttribute('aria-expanded','false')}
+});
+const annFab=$('k12AnnFab'), closeBtn=$('k12Close'), refreshBtn=$('k12Refresh'), bellBtn=$('k12Bell');
+if(annFab) annFab.onclick=showAnnouncements;
+if(closeBtn) closeBtn.onclick=close;
+if(refreshBtn) refreshBtn.onclick=()=>page==='announcements'?showAnnouncements():page==='ai'?showAI():page==='admins'?showAdmins():page==='adminchat'?openAdminChat(currentAdmin):page==='admininbox'?showAdminInbox():page==='adminthread'?openAdminThread(currentAdmin.id):page==='post'?openPost(currentPost):null;
+if(bellBtn) bellBtn.onclick=()=>alert('You are viewing official KING MD announcements.');
+if(layer) layer.addEventListener('click',e=>{if(e.target===layer)close()});
 })();
 </script>
 
