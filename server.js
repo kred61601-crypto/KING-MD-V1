@@ -1636,6 +1636,85 @@ function adminOnly(req, res, next) {
   next();
 }
 
+// ===== ADMIN DATABASE STATUS API =====
+// This deployment stores the site's primary records in DATA_DIR JSON files.
+// These endpoints expose real local-store metrics and report optional MongoDB
+// stores as unconfigured/unavailable rather than returning misleading 404s.
+function adminDbFileStats() {
+  let totalBytes = 0, latest = 0, files = 0;
+  try {
+    for (const entry of fs.readdirSync(DATA_DIR, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+      const full = path.join(DATA_DIR, entry.name);
+      try { const st = fs.statSync(full); totalBytes += st.size; latest = Math.max(latest, st.mtimeMs); files++; } catch (_) {}
+    }
+  } catch (_) {}
+  return { totalBytes, files, lastSaveAt: latest ? new Date(latest).toISOString() : null };
+}
+function adminDbConfiguredUri(store) {
+  if (store === 'chat') return process.env.CHAT_MONGODB_URI || '';
+  if (store === 'new') return process.env.SESSIONS_MONGODB_URI || '';
+  const m = /^new([2-8])$/.exec(store);
+  if (m) return process.env['SESSIONS_MONGODB_URI_' + m[1]] || '';
+  return '';
+}
+app.get('/api/admin/db/all', requireUser, adminOnly, (req, res) => {
+  const st = adminDbFileStats();
+  const savedBots = Array.isArray(botRecords) ? botRecords.length : 0;
+  const rows = [{
+    key: 'old', kind: 'main', n: 0, label: 'Main site database (local persistent storage)',
+    state: 'ok', connected: true, bots: savedBots, usedBytes: st.totalBytes,
+    dataBytes: st.totalBytes, percent: Math.min(100, Math.round(st.totalBytes / (512 * 1048576) * 100)),
+    lastSaveAt: st.lastSaveAt, files: st.files, storage: 'DATA_DIR JSON files'
+  }];
+  let configuredSessions = 0;
+  for (let n = 1; n <= 8; n++) {
+    const key = n === 1 ? 'new' : 'new' + n;
+    if (!adminDbConfiguredUri(key)) continue;
+    configuredSessions++;
+    rows.push({ key, kind: 'sessions', n, label: 'Sessions database ' + n,
+      state: 'down', connected: false, bots: null, usedBytes: 0, dataBytes: 0,
+      percent: 0, error: 'MongoDB driver is not installed in this project; connection was not attempted.' });
+  }
+  res.json({ success: true, rows, maxBots: 500, max: 8, nextKey: null,
+    chosen: null, allFull: false, usingMain: true, addHint: 'SESSIONS_MONGODB_URI',
+    configuredSessions, storageMode: 'local-json' });
+});
+app.get('/api/admin/db/overview', requireUser, adminOnly, (req, res) => {
+  const store = String(req.query.store || 'old').toLowerCase();
+  if (store === 'old') {
+    const st = adminDbFileStats();
+    const capBytes = 512 * 1048576;
+    return res.json({ success: true, configured: true, connected: true, name: 'KING MD V4 main store (DATA_DIR)',
+      pingMs: 0, disk: { usedBytes: st.totalBytes, dataBytes: st.totalBytes, capBytes,
+        percent: Math.min(100, Math.round(st.totalBytes / capBytes * 100)) },
+      bots: { count: Array.isArray(botRecords) ? botRecords.length : 0, lastSaveAt: st.lastSaveAt },
+      databases: [], storage: 'local-json', files: st.files });
+  }
+  if (!/^new([2-8])?$/.test(store)) return res.status(400).json({ success: false, error: 'Unknown database store.' });
+  const uri = adminDbConfiguredUri(store);
+  if (!uri) return res.json({ success: true, configured: false, connected: false, name: store });
+  return res.json({ success: true, configured: true, connected: false, name: store,
+    error: 'MongoDB URI is configured, but this project ZIP does not include a MongoDB driver. No connection was attempted.' });
+});
+app.get('/api/admin/db/chat', requireUser, adminOnly, (req, res) => {
+  const uri = adminDbConfiguredUri('chat');
+  if (!uri) return res.json({ success: true, configured: false, connected: false, keepDays: 1 });
+  return res.json({ success: true, configured: true, connected: false, name: 'Chat database', keepDays: 2,
+    error: 'CHAT_MONGODB_URI is set, but this project ZIP does not include a MongoDB driver. No connection was attempted.' });
+});
+app.get('/api/admin/db/sessions-servers', requireUser, adminOnly, (req, res) => {
+  const uri = adminDbConfiguredUri('new');
+  return res.json({ success: true, configured: !!uri, total: SERVER_LIST.length, using: 0,
+    unreachable: uri ? SERVER_LIST.length : 0, needUpdate: [], problems: uri ? [{ serverNumber: 1, error: 'MongoDB driver is not installed in this project.' }] : [] });
+});
+app.get('/api/admin/db/backup-audit', requireUser, adminOnly, (req, res) => {
+  res.json({ success: true, job: { state: 'unsupported', notice: 'The current bot-engine API does not expose a backup-audit endpoint. No bot or database data was changed.' } });
+});
+app.post('/api/admin/db/backup-audit', requireUser, adminOnly, (req, res) => {
+  res.json({ success: true, job: { state: 'unsupported', notice: 'Backup audit cannot run until the bot engines expose a verified backup-audit API. No bot was stopped, moved, or deleted.' } });
+});
+
 // ===== MULTI-SERVER REGISTRY =====
 function serverBotCount(data) {
   if (Array.isArray(data.numbers)) return new Set(data.numbers.map(normalizePhone).filter(Boolean)).size;
