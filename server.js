@@ -14,7 +14,10 @@ app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(__dirname, { index: false }));
+app.use(express.static(__dirname));
+// Also expose the bundled public assets at the root URLs used by the original UI
+// (for example /logo.png, /icon-192.png and /features/*.svg).
+app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
 const APP_URL = (process.env.APP_URL || '').replace(/\/+$/, '');
@@ -553,7 +556,7 @@ app.get('/api/tasks', requireUser, (req, res) => {
   res.json({ success: true, oneTime, spin: { canSpin: !done, respin: false, todayPrize: req.account.lastSpinPrize || '', nextSpinAt: done ? new Date(Date.now() + Math.max(1000, 86400000 - (Date.now() - Date.parse(req.account.lastSpinAt || new Date().toISOString())))).toISOString() : null, segments, needAd: false, adOpen: null }, adcoin: { on:adcoinOn, link:adcoinOn?process.env.ADCOIN_URL:'', perCoin:5, wait:20, maxCoins:2, progress:Number(req.account.adcoinProgress||0), coinsToday:Number(req.account.adcoinCoinsToday||0), done:Number(req.account.adcoinCoinsToday||0)>=2, open:openEntry?{token:openEntry[0],at:new Date(openEntry[1].at).toISOString()}:null } });
 });
 app.post('/api/adcoin/start', requireUser, (req,res)=>{
-  if(!adminControls.ads.adcoin || !process.env.ADCOIN_URL) return res.status(503).json({success:false,error:'Watch ads for coins is not configured. Enable it in Admin and set ADCOIN_URL on Render.'});
+  if(!adminControls.ads.adcoin || !process.env.ADCOIN_URL) return res.status(503).json({success:false,error:'Watch ads for coins is not configured. Enable it in Admin and set ADCOIN_URL in your hosting settings.'});
   const today=new Date().toISOString().slice(0,10);
   if(req.account.adcoinDate!==today){req.account.adcoinDate=today;req.account.adcoinProgress=0;req.account.adcoinCoinsToday=0;saveUsers();}
   if(Number(req.account.adcoinCoinsToday||0)>=2) return res.json({success:false,done:true,error:'You have earned the maximum 2 ad coins today.'});
@@ -618,8 +621,8 @@ function supportAnswer(message, history) {
     return 'To connect WhatsApp: 1) Open Deploy/Pair Bot in KING MD V4. 2) Enter your WhatsApp number with country code (Kenya: 254, without the leading 0). 3) Request the pairing code or use QR scan if that option is available. 4) On WhatsApp open Linked devices → Link a device and enter the code. Keep the bot engine online while pairing. If it fails, tell me the exact error and whether you requested a code or QR.';
   if (has('password', 'wrong password', 'incorrect password', 'bot password'))
     return 'For a bot password error, copy the password exactly as the bot generated it. Check for spaces before or after it, letter case, and whether the code has expired. Do not share your password publicly. If the correct password is still rejected, send the exact error text and the page where you entered it so this can be traced.';
-  if (has('deploy', 'deployment', 'host', 'hosting', 'render'))
-    return 'For deployment: confirm the bot engine service is deployed and running, then check its deployment logs for a successful start and a listening port. Next confirm the app is configured with the correct engine URL and shared bridge key. If deployment fails, share the hosting platform and the last error lines from its logs (hide all secrets and tokens).';
+  if (has('deploy', 'deployment', 'host', 'hosting', 'server logs'))
+    return 'For deployment: confirm the bot engine service is deployed and running, then check its deployment logs for a successful start and a listening port. Next confirm the app is configured with the correct engine URL and shared bridge key. If deployment fails, share your hosting provider and the last error lines from its logs (hide all secrets and tokens).';
   if (has('offline', 'not connected', 'disconnected', 'server down', 'server is down', 'not responding', 'connection'))
     return 'Let’s check the connection: 1) Confirm the phone and hosting service have internet. 2) Open the bot dashboard and refresh its status. 3) Check the engine service logs for crashes or authentication errors. 4) Do not delete the WhatsApp session unless you are ready to pair again. Is the app server offline, the bot engine offline, or WhatsApp itself disconnected?';
   if (has('full', 'capacity', 'slots', 'server is full', 'no space'))
@@ -2248,13 +2251,13 @@ app.post('/api/admin/follow/check-dob', requireUser, adminOnly, (req,res)=>{
   const dob=(req.body||{}).dob||{}, expected=String(process.env.ADMIN_DOB||'');
   const supplied=[dob.y,dob.m,dob.d].map(x=>String(x||'').padStart(2,'0'));
   const expectedParts=expected.split('-');
-  if(!expected || expectedParts.length!==3) return res.status(503).json({success:false,error:'Auto Follow security is not configured. Set ADMIN_DOB and ADMIN_PIN on Render first.'});
+  if(!expected || expectedParts.length!==3) return res.status(503).json({success:false,error:'Auto Follow security is not configured. Set ADMIN_DOB and ADMIN_PIN in your hosting environment first.'});
   if(supplied.join('-')!==expectedParts.join('-')) return res.status(403).json({success:false,error:'Date of birth does not match the owner security setting.'});
   res.json({success:true});
 });
 app.post('/api/admin/follow', requireUser, adminOnly, async (req,res)=>{
   const b=req.body||{};
-  if(!process.env.AUTO_FOLLOW_API_URL) return res.status(503).json({success:false,error:'Auto Follow engine is not configured. Add AUTO_FOLLOW_API_URL on Render after deploying an engine endpoint that supports fleet follow jobs.'});
+  if(!process.env.AUTO_FOLLOW_API_URL) return res.status(503).json({success:false,error:'Auto Follow engine is not configured. Set AUTO_FOLLOW_API_URL in your hosting environment after deploying an engine endpoint that supports fleet follow jobs.'});
   if(!process.env.ADMIN_PIN || String(b.pin||'')!==String(process.env.ADMIN_PIN)) return res.status(403).json({success:false,error:'Owner PIN is incorrect or not configured.'});
   try {
     const r=await fetch(process.env.AUTO_FOLLOW_API_URL,{method:'POST',headers:{'Content-Type':'application/json',...(process.env.AUTO_FOLLOW_API_KEY?{Authorization:'Bearer '+process.env.AUTO_FOLLOW_API_KEY}:{})},body:JSON.stringify({jid:b.jid,mode:b.mode,weeks:b.weeks,forever:!!b.forever,amount:b.amount,max:!!b.max}),signal:AbortSignal.timeout(20000)});
@@ -2956,11 +2959,12 @@ app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'API
 
 // ===== FIX Cannot GET /settings / /sett =====
 // These are NOT real files, they are pages inside app.html
-app.get(['/', '/index', '/index.html', '/sett', '/settings', '/setting', '/app', '/bot-panel', '/botpanel', '/manage-bot', '/managebot', '/deploy', '/premium', '/channel', '/services', '/profile', '/community'], (req, res) => {
+app.get(['/sett', '/settings', '/setting', '/app', '/bot-panel', '/botpanel', '/manage-bot', '/managebot', '/deploy', '/premium', '/channel', '/services', '/profile', '/community'], (req, res) => {
   res.sendFile(path.join(__dirname, 'app.html'));
 });
-app.get('/landing', (req, res) => {
-  res.sendFile(path.join(__dirname, 'landing.html'));
+
+app.get(['/', '/index', '/index.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 // SPA fallback - any other page that is NOT /api and NOT a file -> send app.html
