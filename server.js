@@ -14,7 +14,7 @@ app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(__dirname));
+app.use(express.static(__dirname, { index: false }));
 
 const PORT = process.env.PORT || 10000;
 const APP_URL = (process.env.APP_URL || '').replace(/\/+$/, '');
@@ -2956,12 +2956,11 @@ app.use('/api', (req, res) => res.status(404).json({ success: false, error: 'API
 
 // ===== FIX Cannot GET /settings / /sett =====
 // These are NOT real files, they are pages inside app.html
-app.get(['/sett', '/settings', '/setting', '/app', '/bot-panel', '/botpanel', '/manage-bot', '/managebot', '/deploy', '/premium', '/channel', '/services', '/profile', '/community'], (req, res) => {
+app.get(['/', '/index', '/index.html', '/sett', '/settings', '/setting', '/app', '/bot-panel', '/botpanel', '/manage-bot', '/managebot', '/deploy', '/premium', '/channel', '/services', '/profile', '/community'], (req, res) => {
   res.sendFile(path.join(__dirname, 'app.html'));
 });
-
-app.get(['/', '/index', '/index.html'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+app.get('/landing', (req, res) => {
+  res.sendFile(path.join(__dirname, 'landing.html'));
 });
 
 // SPA fallback - any other page that is NOT /api and NOT a file -> send app.html
