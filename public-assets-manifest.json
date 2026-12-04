@@ -5,8 +5,8 @@
     "contentType": "image/x-icon",
     "bytes": 5335,
     "sha256": "545b27b2c0235cca924bff3f1ff9d7d86f88c0e57559834243d67720519a6677",
-    "savedAs": "website-source/public/favicon.ico",
-    "finalUrl": "https://KING MD-bot.name.ng/favicon.ico"
+    "savedAs": "website-source/public/assets/km-favicon.ico",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-favicon.ico"
   },
   {
     "path": "favicon-48x48.png",
@@ -14,8 +14,8 @@
     "contentType": "image/png",
     "bytes": 3628,
     "sha256": "781b7fd094033b7af87cfb6eadf4496fa9f168e5a2c95e803e264c97b74b13ad",
-    "savedAs": "website-source/public/favicon-48x48.png",
-    "finalUrl": "https://KING MD-bot.name.ng/favicon-48x48.png"
+    "savedAs": "website-source/public/assets/km-favicon-48x48.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-favicon-48x48.png"
   },
   {
     "path": "favicon-96x96.png",
@@ -23,8 +23,8 @@
     "contentType": "image/png",
     "bytes": 12547,
     "sha256": "2992cd700b2afc936d58dba45fe62a3b1c5cb59658589f4628a5d73c48470a39",
-    "savedAs": "website-source/public/favicon-96x96.png",
-    "finalUrl": "https://KING MD-bot.name.ng/favicon-96x96.png"
+    "savedAs": "website-source/public/assets/km-favicon-96x96.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-favicon-96x96.png"
   },
   {
     "path": "apple-touch-icon.png",
@@ -32,8 +32,8 @@
     "contentType": "image/png",
     "bytes": 37813,
     "sha256": "05f50e4af97989a8491ef9c520fd2f3ee45ab550e46cd5d866b7c9b3a57986a2",
-    "savedAs": "website-source/public/apple-touch-icon.png",
-    "finalUrl": "https://KING MD-bot.name.ng/apple-touch-icon.png"
+    "savedAs": "website-source/public/assets/km-apple-touch-icon.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-apple-touch-icon.png"
   },
   {
     "path": "icon-192.png",
@@ -41,8 +41,8 @@
     "contentType": "image/png",
     "bytes": 42352,
     "sha256": "310d56e60ff5af63f9c1fcae6edc97dcc1e832f78c695f68bba11922eb9e6d8e",
-    "savedAs": "website-source/public/icon-192.png",
-    "finalUrl": "https://KING MD-bot.name.ng/icon-192.png"
+    "savedAs": "website-source/public/assets/km-icon-192.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-icon-192.png"
   },
   {
     "path": "icon-512.png",
@@ -50,8 +50,8 @@
     "contentType": "image/png",
     "bytes": 244327,
     "sha256": "f20bc073670f1ed081d69f229b0d9ae68c11c87309093c0beaee29860e5657dc",
-    "savedAs": "website-source/public/icon-512.png",
-    "finalUrl": "https://KING MD-bot.name.ng/icon-512.png"
+    "savedAs": "website-source/public/assets/km-icon-512.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-icon-512.png"
   },
   {
     "path": "logo.png",
@@ -59,8 +59,8 @@
     "contentType": "image/png",
     "bytes": 1225324,
     "sha256": "47adb6311b8bcfb2eb1ad84bc457d4e9a5c169dd2cef35fea6d5577ba4dcbb0e",
-    "savedAs": "website-source/public/logo.png",
-    "finalUrl": "https://KING MD-bot.name.ng/logo.png"
+    "savedAs": "website-source/public/assets/km-logo.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-logo.png"
   },
   {
     "path": "logo-aurora.png",
@@ -68,8 +68,8 @@
     "contentType": "image/png",
     "bytes": 1080302,
     "sha256": "45d90a6c0c3994be9b462ffaa29f11cea0764c1267fcd3f97e0999a066cabd80",
-    "savedAs": "website-source/public/logo-aurora.png",
-    "finalUrl": "https://KING MD-bot.name.ng/logo-aurora.png"
+    "savedAs": "website-source/public/assets/km-logo-aurora.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-logo-aurora.png"
   },
   {
     "path": "logo-blue.png",
@@ -77,8 +77,8 @@
     "contentType": "image/png",
     "bytes": 110817,
     "sha256": "9993f78107ddf9c05dc53dc8542f4b5c6f2a7a077f26f805e75677118d8538ee",
-    "savedAs": "website-source/public/logo-blue.png",
-    "finalUrl": "https://KING MD-bot.name.ng/logo-blue.png"
+    "savedAs": "website-source/public/assets/km-logo-blue.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-logo-blue.png"
   },
   {
     "path": "logo-gold.png",
@@ -86,8 +86,8 @@
     "contentType": "image/png",
     "bytes": 994094,
     "sha256": "92a31bcc11c4ed1eed16403dbd88d74b6fcfd90bf6fe6d1f687568eecffb1a9c",
-    "savedAs": "website-source/public/logo-gold.png",
-    "finalUrl": "https://KING MD-bot.name.ng/logo-gold.png"
+    "savedAs": "website-source/public/assets/km-logo-gold.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-logo-gold.png"
   },
   {
     "path": "logo-green.png",
@@ -95,8 +95,8 @@
     "contentType": "image/png",
     "bytes": 905907,
     "sha256": "2365d9140f738c8ca17ee43fd038441d9e8107b6db57d242cbf4fd5c610dbca8",
-    "savedAs": "website-source/public/logo-green.png",
-    "finalUrl": "https://KING MD-bot.name.ng/logo-green.png"
+    "savedAs": "website-source/public/assets/km-logo-green.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-logo-green.png"
   },
   {
     "path": "logo-orange.png",
@@ -104,8 +104,8 @@
     "contentType": "image/png",
     "bytes": 991698,
     "sha256": "34c2e7228af4ee11d6d8b8f56efa17933e780b268f81c8d5758b983e9c0b0b38",
-    "savedAs": "website-source/public/logo-orange.png",
-    "finalUrl": "https://KING MD-bot.name.ng/logo-orange.png"
+    "savedAs": "website-source/public/assets/km-logo-orange.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-logo-orange.png"
   },
   {
     "path": "logo-purple.png",
@@ -113,8 +113,8 @@
     "contentType": "image/png",
     "bytes": 1096735,
     "sha256": "3e96b7b907520cd5455119621fa4458b90a3c1347a1bedec69ce09961332f0c2",
-    "savedAs": "website-source/public/logo-purple.png",
-    "finalUrl": "https://KING MD-bot.name.ng/logo-purple.png"
+    "savedAs": "website-source/public/assets/km-logo-purple.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-logo-purple.png"
   },
   {
     "path": "logo-red.png",
@@ -122,8 +122,8 @@
     "contentType": "image/png",
     "bytes": 998183,
     "sha256": "b875720b75fbbe1828a922da927152498a93474aee1c81b2ab17736d19d048c7",
-    "savedAs": "website-source/public/logo-red.png",
-    "finalUrl": "https://KING MD-bot.name.ng/logo-red.png"
+    "savedAs": "website-source/public/assets/km-logo-red.png",
+    "finalUrl": "https://KING MD-bot.name.ng/assets/km-logo-red.png"
   },
   {
     "path": "features/deploy.svg",

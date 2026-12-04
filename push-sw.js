@@ -9,8 +9,8 @@
  * answering after a few seconds, the kept copy is used instead (and the network answer, when it finally comes, replaces the copy
  * for next time). API calls, uploads and other sites are never touched.
  */
-const OFFLINE_CACHE = 'eh-offline-page-v1', OFFLINE_URL = '/offline.html';
-const SHELL_CACHE = 'eh-app-shell-v1';
+const OFFLINE_CACHE = 'eh-offline-page-v2', OFFLINE_URL = '/offline.html';
+const SHELL_CACHE = 'eh-app-shell-v2';
 const PAGE_WAIT = 6000, FILE_WAIT = 5000;   // how long the network gets before the kept copy is used
 // The app page and the files it starts with are kept as soon as this worker installs, so a kept copy exists from the very first time
 // (before, the copy only appeared after the app had been opened once through this worker — a first open on a weak network had nothing).
@@ -40,7 +40,7 @@ img{width:84px;height:84px;border-radius:22px;margin-bottom:18px}h2{margin:0 0 8
 .d{display:inline-block;width:7px;height:7px;margin:0 3px;border-radius:50%;background:#ec4899;animation:b 1.2s infinite}.d:nth-child(2){animation-delay:.2s}.d:nth-child(3){animation-delay:.4s}
 @keyframes b{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
 button{margin-top:22px;padding:12px 26px;border:0;border-radius:12px;background:linear-gradient(135deg,#ec4899,#be185d);color:#fff;font-size:15px;font-weight:700}small{display:block;margin-top:14px;color:#71717a;font-size:12px}</style></head>
-<body><div class="w"><img src="/icon-192.png" alt="" onerror="this.style.display='none'"><h2>Weak connection</h2><p>The app is taking longer to load. It opens by itself as soon as your network answers.</p>
+<body><div class="w"><img src="/assets/km-icon-192.png" alt="" onerror="this.style.display='none'"><h2>Weak connection</h2><p>The app is taking longer to load. It opens by itself as soon as your network answers.</p>
 <div><span class="d"></span><span class="d"></span><span class="d"></span></div><button id="t">Try now</button><small id="s"></small></div>
 <script>(function(){var n=0,busy=false,s=document.getElementById('s');
 function go(){if(busy)return;busy=true;n++;s.textContent='Trying… ('+n+')';var c=new AbortController(),t=setTimeout(function(){c.abort()},15000);
@@ -98,8 +98,8 @@ self.addEventListener('push', (e) => {
     try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
     e.waitUntil(self.registration.showNotification(d.title || 'KING MD V4', {
         body: d.body || '',
-        icon: '/icon-192.png',
-        badge: '/icon-192.png',
+        icon: '/assets/km-icon-192.png',
+        badge: '/assets/km-icon-192.png',
         tag: d.tag || undefined,
         data: { url: d.url || '/' }
     }));

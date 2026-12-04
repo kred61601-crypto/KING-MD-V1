@@ -15,8 +15,23 @@ app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(__dirname));
+// Serve the explicitly named KM brand assets from /assets/... (all logo files live in assets/).
+// Keep legacy root URLs working for already-installed app versions and cached pages.
+app.use(express.static(path.join(__dirname, 'assets')));
+const LEGACY_BRAND_ASSETS = {
+  '/logo.png': 'km-logo.png', '/logo-blue.png': 'km-logo-blue.png',
+  '/logo-green.png': 'km-logo-green.png', '/logo-red.png': 'km-logo-red.png',
+  '/logo-purple.png': 'km-logo-purple.png', '/logo-orange.png': 'km-logo-orange.png',
+  '/logo-gold.png': 'km-logo-gold.png', '/logo-aurora.png': 'km-logo-aurora.png',
+  '/favicon.ico': 'km-favicon.ico', '/favicon-48x48.png': 'km-favicon-48x48.png',
+  '/favicon-96x96.png': 'km-favicon-96x96.png', '/apple-touch-icon.png': 'km-apple-touch-icon.png',
+  '/icon-192.png': 'km-icon-192.png', '/icon-512.png': 'km-icon-512.png'
+};
+for (const [url, file] of Object.entries(LEGACY_BRAND_ASSETS)) {
+  app.get(url, (req, res) => res.sendFile(path.join(__dirname, 'assets', file)));
+}
 // Also expose the bundled public assets at the root URLs used by the original UI
-// (for example /logo.png, /icon-192.png and /features/*.svg).
+// (for example /assets/km-logo.png, /assets/km-icon-192.png and /features/*.svg).
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 10000;
