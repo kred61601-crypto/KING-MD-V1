@@ -5,7 +5,7 @@
    Android / smooth mode, and a mistake in here can never break the app. */
 (function () {
   'use strict';
-  var EH = window.EH; if (!EH) return;
+  var KM = window.KM; if (!KM) return;
 
   function svg(inner, vb) { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (vb || '0 0 64 52') + '">' + inner + '</svg>'; }
   function edge(inner) { return svg(inner, '0 0 56 14').replace('<svg ', '<svg width="56" height="14" '); }
@@ -41,7 +41,7 @@
       fx: [{ kind: 'twinkle', glyphs: ['✦', '★', '✧', '☾'], n: [8, 16], sz: [11, 21], dur: [3.5, 7], color: '#fde68a', glow: 'rgba(251,191,36,.9)' }],
       hat: svg('<path d="M42 5A23 23 0 1 0 42 49 18 18 0 1 1 42 5Z" fill="#fbbf24"/><path d="M47 16L48.9 21 54 22.2 49.9 25.4 51.2 30.6 47 27.6 42.8 30.6 44.1 25.4 40 22.2 45.1 21Z" fill="#fde68a"/>'),
       edge: bunting(['#10b981', '#fbbf24', '#ffffff']) },
-    independence: { name: 'Independence Day', icon: '🇳🇬', title: 'Happy Independence Day!', hi: '🇳🇬 Happy Independence Day! God bless Nigeria.', p: '#16a34a', p2: '#15803d', rgb: '22,163,74',
+    independence: { name: 'Jamhuri Day', icon: '🇰🇪', title: 'Happy Jamhuri Day!', hi: '🇰🇪 Happy Jamhuri Day! God bless Kenya.', p: '#16a34a', p2: '#15803d', rgb: '22,163,74',
       fx: [{ kind: 'fall', colors: ['#16a34a', '#ffffff', '#16a34a', '#4ade80'], n: [10, 20], dur: [8, 15] }],
       hat: svg('<rect x="9" y="4" width="3" height="46" rx="1.5" fill="#d1d5db"/><rect x="12" y="6" width="10" height="20" fill="#16a34a"/><rect x="22" y="6" width="10" height="20" fill="#fff"/><rect x="32" y="6" width="10" height="20" fill="#16a34a"/>'),
       edge: bunting(['#16a34a', '#ffffff', '#16a34a']) }
@@ -71,8 +71,8 @@
   function url(s) { return 'url("data:image/svg+xml,' + encodeURIComponent(s) + '")'; }
 
   /* the colours: only for people on the default pink look (anyone who picked their own colour keeps it) */
-  var baseAccent = EH.accent;
-  EH.accent = function () {
+  var baseAccent = KM.accent;
+  KM.accent = function () {
     var a = baseAccent.apply(this, arguments), X = cur && S[cur], r = root.style;
     if (X && a === 'pink') { r.setProperty('--p', X.p); r.setProperty('--p-rgb', X.rgb); r.setProperty('--p2', X.p2); }
     else r.removeProperty('--p2');
@@ -96,42 +96,53 @@
     host.appendChild(w2);
   }
 
-  EH.season = function () { return cur; };
+  /* every celebration but Christmas (which has its tree) gets its own big figure in the same corner: bells, pumpkin, basket … */
+  function fig(id) {
+    try {
+      var svg = id && id !== 'christmas' && window.SeasonArt ? window.SeasonArt.fig(id) : '';
+      if (svg) { root.style.setProperty('--sd-fig', window.SeasonArt.css(svg)); root.classList.add('season-fig'); }
+      else { root.style.removeProperty('--sd-fig'); root.classList.remove('season-fig'); }
+    } catch (e) {}
+  }
+  KM.season = function () { return cur; };
   /* the greeting card at the top of Home (empty while no celebration is on) */
-  EH.seasonCard = function () {
+  KM.seasonCard = function () {
     var X = cur && S[cur]; if (!X) return '';
-    var art = cur === 'christmas' ? tree() : cur === 'newyear' ? bells() : '<span class="sxc-em">' + X.icon + '</span>';
-    return '<section class="sxc rise" style="--i:1"><div class="sxc-art' + (cur === 'christmas' || cur === 'newyear' ? ' own' : '') + '">' + art + '</div>' +
-      '<div class="sxc-tx"><b>' + EH.esc(X.title) + '</b><small>From all of us at KING MD V4</small></div><i class="sxc-sh"></i></section>';
+    var art = cur === 'christmas' ? (window.XmasDeco ? window.XmasDeco._svg.tree().replace('<svg ', '<svg width="44" height="58" aria-hidden="true" focusable="false" ') : tree()) : cur === 'newyear' ? bells() : '<span class="sxc-em">' + X.icon + '</span>';
+    var pic = window.SeasonArt ? window.SeasonArt.card(cur) : '';   // Christmas: Father Christmas with his gifts; New Year: fireworks
+    return '<section class="sxc rise' + (pic ? ' pic' : '') + '" style="--i:1' + (pic ? ';--sxc-pic:' + window.SeasonArt.css(pic).replace(/"/g, '&quot;') : '') + '"><div class="sxc-art' + (cur === 'christmas' || cur === 'newyear' ? ' own' : '') + '">' + art + '</div>' +
+      '<div class="sxc-tx"><b>' + KM.esc(X.title) + '</b><small>From all of us at KING MD V4</small></div><i class="sxc-sh"></i></section>';
   };
 
   function apply(id, cache) {
     try {
       var X = id && S[id] ? S[id] : null; id = X ? id : '';
-      if (cache) { if (id) EH.ls.set('eh_season', id); else EH.ls.del('eh_season'); }
+      if (cache) { if (id) KM.ls.set('eh_season', id); else KM.ls.del('eh_season'); }
       if (id === cur && (!X || document.getElementById('seasonFx'))) return;   // nothing changed
       cur = id;
       var old = document.getElementById('seasonFx'); if (old) old.remove();
-      if (!X) { root.removeAttribute('data-season'); root.style.removeProperty('--sx-hat'); root.style.removeProperty('--sx-edge'); EH.accent(); EH.emit('season', ''); return; }
+      fig(X ? id : '');
+      if (!X) { try { if (window.XmasDeco) window.XmasDeco.off(); } catch (e) {} root.removeAttribute('data-season'); root.style.removeProperty('--sx-hat'); root.style.removeProperty('--sx-edge'); KM.accent(); KM.emit('season', ''); return; }
       root.setAttribute('data-season', id);
+      try { if (window.XmasDeco) { if (id === 'christmas') window.XmasDeco.on(); else window.XmasDeco.off(); } } catch (e) {}   // garland rope, tree and gifts behind the pages
       root.style.setProperty('--sx-hat', url(X.hat)); root.style.setProperty('--sx-edge', url(X.edge));
-      EH.accent(); fx(X, id); EH.emit('season', id);
+      KM.accent(); fx(X, id); KM.emit('season', id);
     } catch (e) { /* decoration only — never let it break the app */ }
   }
 
   /* a short hello, once a day per celebration, for people who open the app while it is on */
   function hello(id) {
     try {
-      var k = id + '|' + new Date().toDateString(); if (EH.ls.get('eh_season_hi') === k) return;
-      EH.ls.set('eh_season_hi', k); setTimeout(function () { EH.toast(S[id].hi, 'ok'); }, 1500);
+      var k = id + '|' + new Date().toDateString(); if (KM.ls.get('eh_season_hi') === k) return;
+      KM.ls.set('eh_season_hi', k); setTimeout(function () { KM.toast(S[id].hi, 'ok'); }, 1500);
     } catch (e) {}
   }
 
-  apply(EH.ls.get('eh_season') || '');   // what was on last time, so there is no flash
+  apply(KM.ls.get('eh_season') || '');   // what was on last time, so there is no flash
   var greeted = false;
-  EH.on('status', function (d) {
+  KM.on('status', function (d) {
     if (!d || typeof d.season !== 'string') return;
     apply(d.season, true);
-    if (d.season && S[d.season] && !greeted) { greeted = true; var go = function () { hello(d.season); }; document.body.classList.contains('ready') ? go() : EH.on('ready', go); }
+    if (d.season && S[d.season] && !greeted) { greeted = true; var go = function () { hello(d.season); }; document.body.classList.contains('ready') ? go() : KM.on('ready', go); }
   });
 })();

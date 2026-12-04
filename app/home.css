@@ -2,7 +2,7 @@
 .hi{padding:6px 2px 16px}
 .hi small{display:block;font-size:14px;color:var(--t2);font-weight:600}
 .hi h1{font-size:31px;line-height:1.12;font-weight:800;letter-spacing:-.02em;margin-top:3px;word-break:break-word}
-.hero{position:relative;border-radius:28px;padding:52px 18px 18px;overflow:hidden;color:#fff;background:linear-gradient(135deg,var(--p) 0%,#7c2bff 100%);background:linear-gradient(135deg,var(--p) 0%,color-mix(in srgb,var(--p) 40%,#6d28d9) 100%)}
+.hero{position:relative;border-radius:28px;padding:52px 18px 18px;overflow:hidden;color:#fff;background:linear-gradient(135deg,var(--p) 0%,#2b6bff 100%);background:linear-gradient(120deg,var(--p) 0%,#9b36c9 50%,var(--p2) 100%)}
 .hero::before{content:"";position:absolute;width:230px;height:230px;right:-70px;top:-90px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.26),transparent 68%);pointer-events:none}
 .pchip{position:absolute;top:13px;right:13px;z-index:2;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 10px;border-radius:99px;font-size:11.5px;font-weight:900;letter-spacing:.09em;color:#3a2600;background:linear-gradient(135deg,#ffe9a3,#f5b417)}
 .pchip svg{font-size:14px}
@@ -50,11 +50,22 @@
 .tq p{margin:8px 0 10px;font-size:13px;line-height:1.5;color:var(--t1);font-style:italic}
 .tq b{font-size:12.5px;font-weight:800}.tq b span{color:var(--t2);font-weight:600}
 
-/* Every screen except Community chat: lightly rounded corners (cards, buttons, panels and the windows opened from them). Dots, switches, coins and avatars stay round. */
-body:not([data-scr="chat"]) .body :not(i):not(.coin):not(.live):not(.dot):not(.av):not(.av *):not(.sw):not(.sw *):not(.whl):not(.whl *):not(svg):not(svg *),
-body:not([data-scr="chat"]) .sheet,body:not([data-scr="chat"]) .sheet :not(i):not(.coin):not(.live):not(.dot):not(.av):not(.av *):not(.sw):not(.sw *):not(.whl):not(.whl *):not(svg):not(svg *){border-radius:7px!important}
+/* Every screen except Community chat: lightly rounded corners (cards, buttons, panels and the windows opened from them). Dots, switches, coins, avatars and loading spinners stay round. */
+body:not([data-scr="chat"]) .body :not(i):not(.coin):not(.live):not(.dot):not(.av):not(.av *):not(.sw):not(.sw *):not(.whl):not(.whl *):not(svg):not(svg *):not(.spinner):not(.eh-load):not(.eh-load *):not(.sp):not(.altcha-spinner):not(.pp-spin),
+body:not([data-scr="chat"]) .sheet,body:not([data-scr="chat"]) .sheet :not(i):not(.coin):not(.live):not(.dot):not(.av):not(.av *):not(.sw):not(.sw *):not(.whl):not(.whl *):not(svg):not(svg *):not(.spinner):not(.eh-load):not(.eh-load *):not(.sp):not(.altcha-spinner):not(.pp-spin){border-radius:7px!important}
 
 /* "Ask KING MD AI" row */
 .ai-row{background:rgba(124,43,255,.1);border-color:rgba(124,43,255,.32)}
 .ai-row .admic{background:linear-gradient(145deg,#a78bfa,#7c3aed)}
 .ai-row .admgo{color:#a78bfa;background:rgba(124,43,255,.16)}
+
+/* UPGRADE / PREMIUM chip: a bright line rolls around it (a turning layer behind an inner layer — works on iPhone) */
+.pchip{overflow:hidden;isolation:isolate;border:0!important}
+.pchip::before{content:"";position:absolute;z-index:-2;left:50%;top:50%;width:200px;height:200px;margin:-100px 0 0 -100px;background:conic-gradient(from 0deg,transparent 0 60%,#ffd700 76%,#fff7cf 84%,#ffd700 92%,transparent 100%);animation:pcRot 2.4s linear infinite}
+.pchip::after{content:"";position:absolute;z-index:-1;inset:1.5px;border-radius:99px;background:#3a2a05}
+.pchip:not(.free)::after{background:linear-gradient(135deg,#ffe9a3,#f5b417)}
+.pchip.free::after{background:#2b2108}
+@keyframes pcRot{to{transform:rotate(1turn)}}
+.pmore{position:absolute;top:21px;right:116px;line-height:14px;white-space:nowrap;z-index:2;font-size:10.5px;font-weight:800;color:#ffd96a;background:none;border:0;padding:2px 0;letter-spacing:.01em;text-decoration:underline;text-underline-offset:2px}
+.pmore.hide{display:none}
+
