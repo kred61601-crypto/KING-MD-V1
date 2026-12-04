@@ -185,7 +185,7 @@
       return '<span class="cm-tk' + (rd ? ' rd' : '') + '" title="' + (rd ? 'Read' : 'Sent') + '">&#10003;&#10003;</span>';
     }
     function bubble(m) {
-      var own = mine(m), pic = own ? '' : m.isAI ? '<div class="cm-av"><img src="/logo.png" alt="AI"></div>' : '<div class="cm-av tap" data-u="' + esc(m.by || '') + '">' + KM.avatar({ username: m.by || '?', photo: m.byPhoto }, '') + '</div>';
+      var own = mine(m), pic = own ? '' : m.isAI ? '<div class="cm-av"><img src="/assets/km-logo.png" alt="AI"></div>' : '<div class="cm-av tap" data-u="' + esc(m.by || '') + '">' + KM.avatar({ username: m.by || '?', photo: m.byPhoto }, '') + '</div>';
       return '<div class="cm' + (own ? ' own' : '') + '" data-id="' + esc(m.id) + '">' + pic + '<div class="cm-b"><div class="cm-meta"><b' + (own || m.isAI ? '' : ' data-u="' + esc(m.by || '') + '"') + '>' + esc(m.by || '') + '</b>' + (m.isAI ? '<span class="ai-pill">AI</span>' : '') + bdg(m.badges, 13) + '<span class="t">' + esc(when(m.at)) + '</span>' + tick(m, own) + '</div>' +
         (m.replyTo ? '<div class="cm-rp"><b>@' + esc(m.replyTo.by) + '</b> ' + esc(m.replyTo.text || '') + '</div>' : '') + (m.image ? '<img class="cm-img" src="' + esc(m.image) + '" alt="">' : '') + (m.text ? '<div class="cm-tx">' + esc(m.text).replace(/\n/g, '<br>') + '</div>' : '') + (m.edited ? '<div class="cm-ed">edited</div>' : '') + react(m) + '</div></div>';
     }

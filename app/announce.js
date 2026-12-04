@@ -56,7 +56,7 @@
   }
 
   function card(p, canPost) {
-    var by = p.by || {}, av = by.photo ? '<img src="' + esc(by.photo) + '" alt="" onerror="this.src=\'/logo.png\'">' : '<img src="/logo.png" alt="">';
+    var by = p.by || {}, av = by.photo ? '<img src="' + esc(by.photo) + '" alt="" onerror="this.src=\'/assets/km-logo.png\'">' : '<img src="/assets/km-logo.png" alt="">';
     var ratio = p.imgW && p.imgH ? ' style="aspect-ratio:' + p.imgW + '/' + p.imgH + '"' : '';
     return '<article class="an-post rise' + (p.pinned ? ' pin' : '') + '" data-id="' + esc(p.id) + '">' +
       (p.pinned ? '<div class="an-pin">' + ic('pin') + ' Pinned</div>' : '') +

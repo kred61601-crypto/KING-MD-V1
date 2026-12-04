@@ -576,9 +576,9 @@
   KM.frame = function (scr, o) {
     o = o || {}; var bar = '';
     if (o.bar === 'brand') {
-      bar = '<div class="bar"><div class="logo"><img src="/logo.png" alt=""></div><div class="brand"><b>KING MD V4</b><span>WhatsApp bot</span></div><div class="acts" data-hdr></div></div>';
+      bar = '<div class="bar"><div class="logo"><img src="/assets/km-logo.png" alt=""></div><div class="brand"><b>KING MD V4</b><span>WhatsApp bot</span></div><div class="acts" data-hdr></div></div>';
     } else if (o.bar === 'push') {
-      var ico = o.logo ? '<span class="bico lg"><img src="/logo.png" alt=""></span>' : o.icon ? '<span class="bico" style="--a:' + (o.ia || '#ff6aa8') + ';--b:' + (o.ib || '#e11d63') + '">' + KM.ic(o.icon) + '</span>' : '';
+      var ico = o.logo ? '<span class="bico lg"><img src="/assets/km-logo.png" alt=""></span>' : o.icon ? '<span class="bico" style="--a:' + (o.ia || '#ff6aa8') + ';--b:' + (o.ib || '#e11d63') + '">' + KM.ic(o.icon) + '</span>' : '';
       bar = '<div class="bar"><button class="back tap" data-back aria-label="Back">' + KM.ic('chevL') + '</button>' + ico + '<div class="ttl">' + KM.esc(o.title || '') + (o.verified ? ' ' + KM.vBadge(15) : '') + (o.sub ? '<small>' + KM.esc(o.sub) + '</small>' : '') + '</div><div class="acts">' + (o.acts || '') + '</div></div>';
     } else {
       bar = '<div class="bar"><div class="ttl">' + KM.esc(o.title || '') + (o.sub ? '<small>' + KM.esc(o.sub) + '</small>' : '') + '</div><div class="acts">' + (o.acts || '') + '</div></div>';
@@ -632,7 +632,7 @@
   var GITHUB = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.24 3.34.95.1-.74.4-1.24.72-1.53-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>';
   KM.login = function (msg) {
     var s = KM.sheet({ title: 'Sign in', html:
-      '<div style="text-align:center;padding:4px 0 6px"><img src="/logo.png" alt="" style="width:76px;height:76px;border-radius:50%;margin:0 auto 12px;box-shadow:0 0 30px rgba(40,110,255,.4)">' +
+      '<div style="text-align:center;padding:4px 0 6px"><img src="/assets/km-logo.png" alt="" style="width:76px;height:76px;border-radius:50%;margin:0 auto 12px;box-shadow:0 0 30px rgba(40,110,255,.4)">' +
       '<div class="sub" style="margin-bottom:18px">' + KM.esc(msg || 'Sign in, or create your account in one tap.') + '</div></div>' +
       '<button class="btn block alt tap" data-p="google" style="background:#fff;color:#1a1a1a;margin-bottom:10px">' + GOOGLE + ' Continue with Google</button>' +
       '<button class="btn block alt tap" data-p="github">' + GITHUB + ' Continue with GitHub</button>' +
@@ -778,7 +778,7 @@
   function showOff(on) {
     if (!on) { if (offEl) { offEl.remove(); offEl = null; } return; }
     if (offEl) return; offEl = document.createElement('div'); offEl.className = 'offscr';
-    offEl.innerHTML = '<div class="off-in"><img src="/logo.png" alt="" width="84" height="84"><div class="off-ic">' + KM.ic('warn') + '</div><h2>App disabled</h2><p>The app is under maintenance right now. Please use the site until it is back.</p>' +
+    offEl.innerHTML = '<div class="off-in"><img src="/assets/km-logo.png" alt="" width="84" height="84"><div class="off-ic">' + KM.ic('warn') + '</div><h2>App disabled</h2><p>The app is under maintenance right now. Please use the site until it is back.</p>' +
       '<button class="btn block tap" data-opensite>' + KM.ic('globe') + ' Open the site</button><button class="btn alt block tap" data-retry style="margin-top:10px">' + KM.ic('refresh') + ' Try again</button></div>';
     ($('#app') || document.body).appendChild(offEl);
     $('[data-opensite]', offEl).onclick = function () { KM.openSite('/app/s'); };

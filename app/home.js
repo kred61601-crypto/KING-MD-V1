@@ -43,7 +43,7 @@
     var picked = 0;
     var sh = KM.sheet({ title: opt.prompt ? 'Enjoying the app?' : 'Rate the app', html:
       '<div style="text-align:center">' +
-        '<img src="/logo.png" alt="" style="display:block;width:52px;height:52px;border-radius:50%;margin:.1rem auto .6rem">' +
+        '<img src="/assets/km-logo.png" alt="" style="display:block;width:52px;height:52px;border-radius:50%;margin:.1rem auto .6rem">' +
         '<p style="color:var(--muted,#8892a6);font-size:.9rem;margin:0 0 .7rem;line-height:1.5">Tap a star to rate — it helps us decide what to build next.</p>' +
         '<style>[data-stars] svg{fill:none;stroke:#ffd21e;stroke-width:1.8;color:#ffd21e;transition:fill .15s}[data-stars] .on svg{fill:#ffd21e}</style><div data-stars style="display:flex;justify-content:center;gap:.5rem;font-size:1.9rem;color:#f5b417;margin:.1rem 0 .9rem">' +
           [1, 2, 3, 4, 5].map(function (v) { return '<span class="tap" data-v="' + v + '" style="cursor:pointer;line-height:1;transition:transform .15s">' + ic('star') + '</span>'; }).join('') +

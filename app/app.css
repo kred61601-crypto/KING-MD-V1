@@ -3,14 +3,14 @@
   --fill:rgba(255,255,255,.07);--ph:#5b6174;--ov:rgba(0,0,0,.62);--tabbg:#15141f;--chatbg:#09091a;--adbg:#0b0a18;
   --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.3,1.5,.5,1)}
 :root[data-theme=light]{--bg:#f3f2fb;--s1:#ffffff;--s2:#ffffff;--s3:#eeecf8;--s4:#e4e1f3;--tx:#0e1120;--t1:#2a2f46;--t2:#6a728c;--line:rgba(80,70,180,.12);--fill:rgba(16,19,34,.06);--ph:#9aa1b8;--ov:rgba(10,12,24,.45);--tabbg:#ffffff;--chatbg:#f6f5fd;--adbg:#f0eff9}
-/* the logo follows the chosen accent — pink keeps the pink+blue mix, every other colour has its own tinted logo (content: swaps the pixels only, src stays /logo.png) */
-[data-accent=blue] img[src*="/logo.png"]{content:url(/logo-blue.png)}
-[data-accent=green] img[src*="/logo.png"]{content:url(/logo-green.png)}
-[data-accent=red] img[src*="/logo.png"]{content:url(/logo-red.png)}
-[data-accent=purple] img[src*="/logo.png"]{content:url(/logo-purple.png)}
-[data-accent=orange] img[src*="/logo.png"]{content:url(/logo-orange.png)}
-[data-accent=gold] img[src*="/logo.png"]{content:url(/logo-gold.png)}
-[data-accent=aurora] img[src*="/logo.png"]{content:url(/logo-aurora.png)}
+/* the logo follows the chosen accent — pink keeps the pink+blue mix, every other colour has its own tinted logo (content: swaps the pixels only, src stays /assets/km-logo.png) */
+[data-accent=blue] img[src*="/assets/km-logo.png"]{content:url(/assets/km-logo-blue.png)}
+[data-accent=green] img[src*="/assets/km-logo.png"]{content:url(/assets/km-logo-green.png)}
+[data-accent=red] img[src*="/assets/km-logo.png"]{content:url(/assets/km-logo-red.png)}
+[data-accent=purple] img[src*="/assets/km-logo.png"]{content:url(/assets/km-logo-purple.png)}
+[data-accent=orange] img[src*="/assets/km-logo.png"]{content:url(/assets/km-logo-orange.png)}
+[data-accent=gold] img[src*="/assets/km-logo.png"]{content:url(/assets/km-logo-gold.png)}
+[data-accent=aurora] img[src*="/assets/km-logo.png"]{content:url(/assets/km-logo-aurora.png)}
 :root[data-theme=light] .card,:root[data-theme=light] .grp,:root[data-theme=light] .tabs-in{box-shadow:0 1px 3px rgba(16,19,34,.06)}
 :root[data-theme=light] .sheet{box-shadow:0 -12px 40px rgba(16,19,34,.18)}
 :root[data-theme=light] .toast{background:#1c2033;color:#fff}
